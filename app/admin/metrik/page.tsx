@@ -14,8 +14,8 @@ import {
   type PilotRaw,
 } from "@/lib/pilot-metrics";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import { getAllWorkspaces } from "@/lib/workspace-data";
 import { AdminHeader } from "../admin-header";
 
 export const metadata: Metadata = { title: "Metrik pilot" };
@@ -52,13 +52,7 @@ function href(ws: string, rentang: PilotRangeKey) {
 async function MetricsContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireSuperAdmin();
   const query = await searchParams;
-  const supabase = await createClient();
-  const { data: workspaces } = await supabase
-    .from("workspaces")
-    .select("id, nama, slug")
-    .order("nama");
-
-  const list = workspaces ?? [];
+  const list = await getAllWorkspaces();
   const selected = list.find((w) => w.slug === query.ws) ?? list[0];
   const rentang = parsePilotRange(query.rentang);
   const { dari, sampai, days } = pilotDateRange(rentang);

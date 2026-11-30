@@ -4,6 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import { ensureUser } from "@/lib/accounts";
 import { requireSuperAdmin } from "@/lib/auth";
+import { isWorkspaceMember } from "@/lib/workspace-data";
 import { createClient } from "@/lib/supabase/server";
 import { metaAdsEnv } from "@/lib/env.server";
 import { syncAdAccount } from "@/lib/meta-ads/sync";
@@ -81,14 +82,8 @@ export async function addWaNumber(_prev: FormState, formData: FormData): Promise
   const { workspaceId, label, nomorTampil, phoneNumberId, wabaId, csPemilik } = parsed.data;
 
   const supabase = await createClient();
-  if (csPemilik) {
-    const { data: member } = await supabase
-      .from("memberships")
-      .select("user_id")
-      .eq("workspace_id", workspaceId)
-      .eq("user_id", csPemilik)
-      .maybeSingle();
-    if (!member) return { error: "CS pemilik bukan anggota workspace itu." };
+  if (csPemilik && !(await isWorkspaceMember(supabase, workspaceId, csPemilik))) {
+    return { error: "CS pemilik bukan anggota workspace itu." };
   }
   // wa_numbers tidak bisa ditulis lewat sesi user (hak kolom dicabut), jadi
   // ditulis dengan secret key setelah requireSuperAdmin di atas.

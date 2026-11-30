@@ -6,6 +6,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { ALASAN_LOST } from "@/lib/deals";
 import { createClient } from "@/lib/supabase/server";
 import { workspaceTags } from "@/lib/workspace-cache";
+import { isWorkspaceMember } from "@/lib/workspace-data";
 
 // Aksi kontak dan pipeline. Setiap aksi memeriksa akses sendiri, lalu menulis
 // lewat client sesi user supaya RLS ikut menjaga (CS hanya kontak miliknya).
@@ -50,14 +51,8 @@ export async function assignContact(slug: string, contactId: string, userId: str
   if (!(access.canManage || access.peran === "supervisor")) return { error: "Hanya Owner atau Supervisor yang bisa assign." };
   const supabase = await createClient();
 
-  if (userId) {
-    const { data: member } = await supabase
-      .from("memberships")
-      .select("user_id")
-      .eq("workspace_id", access.workspace.id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!member) return { error: "User bukan anggota workspace ini." };
+  if (userId && !(await isWorkspaceMember(supabase, access.workspace.id, userId))) {
+    return { error: "User bukan anggota workspace ini." };
   }
 
   const { data, error } = await supabase

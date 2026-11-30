@@ -7,13 +7,13 @@ import { FilterForm } from "@/components/filter-form";
 import { DashboardSkeleton } from "@/components/states";
 import { PageHeader } from "@/components/page-header";
 import { logPageVisit } from "@/lib/activity";
+import { requireWorkspace } from "@/lib/auth";
 import { cheapChatInsight, dateRange, parseRange, RANGES, summarize, withMetrics } from "@/lib/dashboard";
 import { ALASAN_LABEL, formatRupiah } from "@/lib/deals";
 import { formatDuration } from "@/lib/response-time";
-import { getInboxLookups } from "@/lib/inbox";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { getMembers } from "@/lib/workspace-data";
+import { getMembers, getWaNumberLabels } from "@/lib/workspace-data";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -43,7 +43,7 @@ async function DashboardContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const { access, numbers } = await getInboxLookups(slug);
+  const [access, numbers] = await Promise.all([requireWorkspace(slug), getWaNumberLabels(slug)]);
   if (!(access.canManage || access.peran === "supervisor")) {
     return (
       <p className="m-7 max-w-xl rounded-xl border bg-card p-6 text-sm text-muted-foreground">

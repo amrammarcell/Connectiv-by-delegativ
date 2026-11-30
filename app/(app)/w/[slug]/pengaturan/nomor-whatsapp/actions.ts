@@ -17,6 +17,7 @@ import {
 } from "@/lib/whatsapp/onboarding";
 import { processPendingEvents } from "@/lib/whatsapp/processor";
 import { workspaceTags } from "@/lib/workspace-cache";
+import { isWorkspaceMember } from "@/lib/workspace-data";
 
 function configFrom(env: TechProviderEnv): TechProviderConfig {
   return {
@@ -134,14 +135,8 @@ export async function updateWaNumber(
   const { label, csPemilik } = parsed.data;
 
   const supabase = await createClient();
-  if (csPemilik) {
-    const { data: member } = await supabase
-      .from("memberships")
-      .select("user_id")
-      .eq("workspace_id", access.workspace.id)
-      .eq("user_id", csPemilik)
-      .maybeSingle();
-    if (!member) return { error: "CS pemilik bukan anggota workspace ini." };
+  if (csPemilik && !(await isWorkspaceMember(supabase, access.workspace.id, csPemilik))) {
+    return { error: "CS pemilik bukan anggota workspace ini." };
   }
   // Sesi user punya hak update (label, cs_pemilik); RLS membatasi ke Owner.
   const { data, error } = await supabase
