@@ -53,8 +53,21 @@ test.describe("CS", () => {
     const csId = await userIdByEmail(admin, account("cs").email);
     const contact = await newContact("cs", csId);
 
+    // Tunggu channel Realtime percakapan ini tersambung (balasan join "ok"),
+    // supaya pesan uji tidak dikirim sebelum klien berlangganan.
+    const topic = `realtime:conversation:${contact.id}`;
+    const joined = new Promise<void>((resolve) => {
+      page.on("websocket", (socket) =>
+        socket.on("framereceived", ({ payload }) => {
+          const text = typeof payload === "string" ? payload : payload.toString();
+          if (text.includes(topic) && text.includes("phx_reply") && text.includes('"ok"')) resolve();
+        }),
+      );
+    });
+
     const conversation = await openConversation(page, contact.nama);
-    await expect(conversation.getByText(`Halo dari ${contact.nama}`)).toBeVisible();
+    await expect(conversation.getByText(`Halo dari ${contact.nama}`).last()).toBeVisible();
+    await joined;
 
     // Chat masuk (seperti dari webhook) tampil lewat Realtime.
     const isi = `Pesan realtime ${Date.now()}`;
