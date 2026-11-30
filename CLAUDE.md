@@ -21,7 +21,9 @@ Next.js 16 berbeda dari versi lama: `middleware.ts` sekarang `proxy.ts`, data ru
 npm run dev         # http://localhost:3000
 npm run lint
 npm run typecheck
-npm test            # Vitest
+npm test            # Vitest (unit + RLS/integrasi)
+npm run test:e2e    # Playwright, dev server port 3006, akun QA workspace demo (docs/SETUP.md §9)
+npm run db:types    # tipe dari skema Supabase → lib/supabase/database.types.ts (read-only)
 npm run build
 npx supabase db push --remote   # terapkan migrasi ke project dev (tanpa Docker)
 npm run seed:dev    # workspace /w/demo + akun QA (kredensial di .qa-credentials.json)
@@ -35,6 +37,8 @@ npm run webhook:backfill-edits   # edit/revoke dari webhook lama (dry run; -- --
 Webhook WhatsApp: `app/api/webhooks/whatsapp/[token]/route.ts`. Lewat Dualhook, signature Meta tidak bisa diverifikasi (secret milik Dualhook), jadi token rahasia di URL wajib. Payload mentah selalu disimpan ke `webhook_events` sebelum membalas 200, lalu diproses dengan `after()`: `lib/whatsapp/adapter.ts` (format Meta → `NormalizedMessage`) → `lib/whatsapp/processor.ts` → fungsi SQL `ingest_messages` (per 200 pesan satu panggilan dan satu transaksi; tiap pesan lewat `ingest_message`: kontak, pesan, status menunggu, atribusi; lalu edit/revoke). `account_update` (mis. `PARTNER_REMOVED`) menandai `wa_numbers.status = terputus`. Nomor yang belum terdaftar di `wa_numbers` membuat event tertunda. Media (gambar, voice note, video, dokumen, stiker) diunduh setelahnya ke bucket privat `media` (`lib/whatsapp/media.ts`: Dualhook Runtime API atau Graph API) dan diulang cron harian; Inbox membukanya lewat `/api/media/[id]` (signed URL 1 jam). Route webhook, cron, dan `/admin` memakai `maxDuration = 300` (batas Vercel Hobby). Pemantauan webhook (fungsi SQL `webhook_event_stats`) dan peringatan nomor (`lib/wa-health.ts`) ada di `/admin`. Cron harian juga menghapus `webhook_events` terproses dan `sync_runs` > 90 hari (`lib/retention.ts`), mencatat detaknya di `sync_runs` (jenis `cron_harian`), dan membuka/menutup alert (`lib/alerts.ts`, tabel `ops_alerts`, banner di `/admin`, email Resend opsional). Akses Super Admin ke workspace klien tercatat di `admin_access_log` (`lib/activity.ts`); metrik pilot PRD §2.8 di `/admin/metrik` (fungsi SQL `pilot_metrics`, `lib/pilot-metrics.ts`). Lihat `docs/BSP.md` dan `docs/SETUP.md` §6.
 
 Data iklan: `lib/meta-ads/sync.ts` (Marketing API, 3 hari terakhir, upsert `ads` + `ad_insights_daily`), dipanggil oleh `/api/cron/daily` (Vercel Cron, `CRON_SECRET`) dan tombol Sync di `/admin`. Dashboard memakai fungsi SQL `dashboard_*` (security invoker, tanggal Asia/Jakarta, kohort kontak per tanggal dibuat); perhitungan turunan di `lib/dashboard.ts`.
+
+Tipe skema: ketiga client Supabase memakai `Database` dari `lib/supabase/database.ts` (hasil `npm run db:types` + argumen RPC boleh null). Jangan menulis `.returns<>()` atau cast hasil query manual; kolom text dengan check constraint dipersempit dengan `.overrideTypes<Pick<Tipe, "kolom">[]>()`. Lookup stage/anggota/nomor WA/keanggotaan/daftar workspace ada di `lib/workspace-data.ts`.
 
 Realtime di klien wajib lewat `lib/supabase/realtime.ts` (`subscribeWithAuth`) supaya JWT user terpasang dan RLS berlaku.
 
