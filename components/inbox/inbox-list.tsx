@@ -184,7 +184,7 @@ export function InboxList({
 
   const refreshSummary = useCallback(async () => {
     const { data } = await supabase.rpc("inbox_summary", { ws: workspaceId });
-    const row = (data as InboxSummary[] | null)?.[0];
+    const row = data?.[0];
     if (row) setSummary({ total: Number(row.total), menunggu: Number(row.menunggu), iklan: Number(row.iklan), belum_dibaca: Number(row.belum_dibaca) });
   }, [supabase, workspaceId]);
 

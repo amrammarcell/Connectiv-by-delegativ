@@ -56,8 +56,7 @@ async function MetricsContent({ searchParams }: { searchParams: Promise<Record<s
   const { data: workspaces } = await supabase
     .from("workspaces")
     .select("id, nama, slug")
-    .order("nama")
-    .returns<{ id: string; nama: string; slug: string }[]>();
+    .order("nama");
 
   const list = workspaces ?? [];
   const selected = list.find((w) => w.slug === query.ws) ?? list[0];

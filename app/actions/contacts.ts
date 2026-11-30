@@ -24,7 +24,7 @@ export async function moveContactStage(slug: string, contactId: string, stageId:
     .select("id, tipe")
     .eq("id", stageId)
     .eq("workspace_id", access.workspace.id)
-    .maybeSingle<{ id: string; tipe: "normal" | "closing" | "lost" }>();
+    .maybeSingle();
   if (!stage) return { error: "Stage tidak ditemukan." };
   // Closing wajib nilai transaksi dan Lost wajib alasan (PRD F7), jadi tidak
   // boleh dipindah langsung tanpa dialog.

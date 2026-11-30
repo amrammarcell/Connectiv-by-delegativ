@@ -6,8 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 // db_size_report (security definer, hanya Super Admin). Jumlah koneksi
 // Realtime dipantau di dashboard Supabase (Realtime → Inspector/Reports).
 
-type SizeRow = { nama: string; total_bytes: number; perkiraan_baris: number | null };
-
 // Batas paket Supabase Free 500 MB; Pro 8 GB termasuk.
 const FREE_LIMIT = 500 * 1024 * 1024;
 
@@ -27,7 +25,7 @@ export async function DbSizeCard() {
   await requireSuperAdmin();
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("db_size_report");
-  const rows = (data ?? []) as SizeRow[];
+  const rows = data ?? [];
 
   const total = rows.find((r) => r.nama === "(database)");
   const tables = rows.filter((r) => r.nama !== "(database)").slice(0, 8);

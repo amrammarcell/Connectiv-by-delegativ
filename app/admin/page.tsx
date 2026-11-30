@@ -5,7 +5,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireSuperAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { Peran } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { numberWarnings } from "@/lib/wa-health";
 import { AddNumberForm, type WorkspaceMember } from "./add-number-form";
@@ -20,17 +19,6 @@ export const metadata: Metadata = { title: "Admin" };
 
 // Server action "Proses ulang" webhook bisa berjalan lama (riwayat chat besar).
 export const maxDuration = 300;
-
-type WebhookStat = {
-  sumber: string;
-  total: number;
-  tertunda: number;
-  gagal: number;
-  tertunda_terlama: string | null;
-  diterima_terakhir: string | null;
-  error_terakhir: string | null;
-  error_terakhir_pada: string | null;
-};
 
 const SUMBER_LABEL: Record<string, string> = { dualhook: "Dualhook", meta: "App Meta", whatsapp: "App Meta (lama)" };
 
@@ -60,27 +48,13 @@ async function AdminContent() {
   const { data: workspaces } = await supabase
     .from("workspaces")
     .select("id, nama, slug, dibuat_pada, memberships(count)")
-    .order("dibuat_pada", { ascending: false })
-    .returns<{ id: string; nama: string; slug: string; dibuat_pada: string; memberships: { count: number }[] }[]>();
+    .order("dibuat_pada", { ascending: false });
   const { data: numbers } = await supabase
     .from("wa_numbers")
     .select(
       "id, label, nomor_tampil, phone_number_id, status, status_alasan, terakhir_terima_pesan, tersambung_pada, workspaces(nama, slug)",
     )
-    .order("dibuat_pada", { ascending: false })
-    .returns<
-      {
-        id: string;
-        label: string;
-        nomor_tampil: string | null;
-        phone_number_id: string;
-        status: string;
-        status_alasan: string | null;
-        terakhir_terima_pesan: string | null;
-        tersambung_pada: string;
-        workspaces: { nama: string; slug: string };
-      }[]
-    >();
+    .order("dibuat_pada", { ascending: false });
 
   // Balasan CS terakhir dari aplikasi (pesan keluar non-riwayat) per nomor,
   // untuk peringatan 14 hari Coexistence. Super Admin melihat semua pesan (RLS).
@@ -94,7 +68,7 @@ async function AdminContent() {
         .eq("dari_history", false)
         .order("dikirim_pada", { ascending: false })
         .limit(1)
-        .maybeSingle<{ dikirim_pada: string }>();
+        .maybeSingle();
       return data?.dikirim_pada ?? null;
     }),
   );
@@ -106,13 +80,12 @@ async function AdminContent() {
   // webhook_events tidak bisa dibaca sesi user; dibaca dengan secret key
   // setelah requireSuperAdmin di atas.
   const { data: statsData, error: webhookStatsError } = await createAdminClient().rpc("webhook_event_stats");
-  const webhookStats = (statsData ?? []) as WebhookStat[];
+  const webhookStats = statsData ?? [];
   const pendingTotal = webhookStats.reduce((sum, w) => sum + Number(w.tertunda) + Number(w.gagal), 0);
 
   const { data: memberRows } = await supabase
     .from("memberships")
-    .select("workspace_id, peran, profiles(id, nama, email)")
-    .returns<{ workspace_id: string; peran: Peran; profiles: { id: string; nama: string | null; email: string } }[]>();
+    .select("workspace_id, peran, profiles(id, nama, email)");
   const members: WorkspaceMember[] = (memberRows ?? []).map((m) => ({
     workspaceId: m.workspace_id,
     userId: m.profiles.id,
@@ -124,7 +97,7 @@ async function AdminContent() {
     .from("ad_accounts")
     .select("id, meta_ad_account_id, nama, status_sync, terakhir_sync_pada, error_terakhir, workspaces(nama)")
     .order("dibuat_pada", { ascending: false })
-    .returns<(Omit<AdAccountItem, "workspace"> & { workspaces: { nama: string } })[]>();
+    .overrideTypes<Pick<AdAccountItem, "status_sync">[]>();
 
   return (
     <>

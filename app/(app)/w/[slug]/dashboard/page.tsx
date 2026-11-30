@@ -7,8 +7,8 @@ import { FilterForm } from "@/components/filter-form";
 import { DashboardSkeleton } from "@/components/states";
 import { PageHeader } from "@/components/page-header";
 import { logPageVisit } from "@/lib/activity";
-import { cheapChatInsight, dateRange, parseRange, RANGES, summarize, withMetrics, type AdRow } from "@/lib/dashboard";
-import { ALASAN_LABEL, formatRupiah, type AlasanLost } from "@/lib/deals";
+import { cheapChatInsight, dateRange, parseRange, RANGES, summarize, withMetrics } from "@/lib/dashboard";
+import { ALASAN_LABEL, formatRupiah } from "@/lib/deals";
 import { formatDuration } from "@/lib/response-time";
 import { getInboxLookups } from "@/lib/inbox";
 import { createClient } from "@/lib/supabase/server";
@@ -27,18 +27,6 @@ export default function Page({ params, searchParams }: PageProps<"/w/[slug]/dash
     </>
   );
 }
-
-type FunnelRow = { nama: string; tipe: string; jumlah: number };
-type LostRow = { alasan: AlasanLost; jumlah: number };
-type ResponseRow = {
-  assigned_to: string | null;
-  is_total: boolean;
-  total: number;
-  dibalas: number;
-  median_menit: number | null;
-  p90_menit: number | null;
-  cepat: number;
-};
 
 const compact = (v: number) =>
   v >= 1_000_000
@@ -90,11 +78,11 @@ async function DashboardContent({
     return `/w/${slug}/dashboard?${params}`;
   };
   const filtered = Boolean(nomor || cs);
-  const funnelData = (funnel.data ?? []) as FunnelRow[];
-  const lostData = (lost.data ?? []) as LostRow[];
-  const responseData = (response.data ?? []) as ResponseRow[];
+  const funnelData = funnel.data ?? [];
+  const lostData = lost.data ?? [];
+  const responseData = response.data ?? [];
 
-  const rows = ((ads.data ?? []) as AdRow[]).map(withMetrics);
+  const rows = (ads.data ?? []).map(withMetrics);
   const s = summarize(rows);
   const insight = cheapChatInsight(rows);
   const funnelRows = funnelData;

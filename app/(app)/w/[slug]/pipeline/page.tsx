@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { PipelineBoard } from "@/components/pipeline/pipeline-board";
 import { PipelineSkeleton } from "@/components/states";
 import { getInboxLookups } from "@/lib/inbox";
-import { DEAL_COLUMNS, type Deal } from "@/lib/deals";
+import { DEAL_COLUMNS } from "@/lib/deals";
 import { createClient } from "@/lib/supabase/server";
 import { getMembers, getStages } from "@/lib/workspace-data";
 
@@ -35,14 +35,14 @@ async function PipelineLoader({ params }: { params: Promise<{ slug: string }> })
       .eq("workspace_id", access.workspace.id)
       .order("pesan_terakhir_pada", { ascending: false, nullsFirst: false })
       .limit(500)
-      .returns<InboxContact[]>(),
+      // sumber: kolom text dengan check constraint.
+      .overrideTypes<Pick<InboxContact, "sumber">[]>(),
     supabase
       .from("deals")
       .select(DEAL_COLUMNS)
       .eq("workspace_id", access.workspace.id)
       .order("pada", { ascending: false })
-      .limit(1000)
-      .returns<Deal[]>(),
+      .limit(1000),
   ]);
 
   if (contacts.error) throw new Error(`contacts: ${contacts.error.message}`);

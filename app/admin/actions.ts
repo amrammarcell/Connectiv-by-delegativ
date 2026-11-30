@@ -41,7 +41,7 @@ export async function createWorkspace(
     .from("workspaces")
     .insert({ nama, slug })
     .select("id")
-    .single<{ id: string }>();
+    .single();
   if (error || !workspace) {
     return { error: error?.code === "23505" ? `Slug "${slug}" sudah dipakai.` : "Gagal membuat workspace." };
   }

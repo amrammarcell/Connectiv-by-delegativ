@@ -211,7 +211,7 @@ function fakeAdmin(rows: Row[], options: { uploadError?: string } = {}) {
       id = value;
       return b;
     };
-    b.returns = () => b;
+    b.overrideTypes = () => b;
     b.then = (resolve: (v: unknown) => void) => {
       filters.push(applied);
       if (kind === "select") return resolve({ data: rows, error: null });

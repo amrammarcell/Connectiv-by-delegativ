@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/page-header";
 import { SettingsSkeleton } from "@/components/states";
 import { requireWorkspace } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import type { Peran } from "@/lib/types";
 import { MembersManager, type Member } from "./members-manager";
 import { getStages } from "@/lib/workspace-data";
 import { StagesEditor } from "./stages-editor";
@@ -41,8 +40,7 @@ async function MembersSection({ params }: { params: Promise<{ slug: string }> })
     .from("memberships")
     .select("user_id, peran, dibuat_pada, profiles(email, nama)")
     .eq("workspace_id", access.workspace.id)
-    .order("dibuat_pada")
-    .returns<{ user_id: string; peran: Peran; profiles: { email: string; nama: string | null } }[]>();
+    .order("dibuat_pada");
 
   const stages = await getStages(slug);
   const members: Member[] = (data ?? []).map((m) => ({

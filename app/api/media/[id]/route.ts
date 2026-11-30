@@ -21,7 +21,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/media/[id]">
     .from("messages")
     .select("media_path, nama_file")
     .eq("id", id)
-    .maybeSingle<{ media_path: string | null; nama_file: string | null }>();
+    .maybeSingle();
   if (!message?.media_path) return new Response("Not found", { status: 404 });
 
   const download = new URL(request.url).searchParams.has("download");

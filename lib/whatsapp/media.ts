@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, TablesUpdate } from "@/lib/supabase/database";
 import { decryptSecret } from "@/lib/crypto";
 
 // Unduh media WhatsApp (gambar, voice note, video, dokumen, stiker) ke bucket
@@ -265,7 +266,7 @@ export type DownloadOptions = {
 // Unduh media yang belum tersimpan. Aman dipanggil bersamaan (upload upsert,
 // path tetap per pesan). Tidak pernah melempar error per pesan: hasilnya
 // dicatat di kolom media_status / media_error.
-export async function downloadPendingMedia(admin: SupabaseClient, options: DownloadOptions): Promise<MediaRunResult> {
+export async function downloadPendingMedia(admin: SupabaseClient<Database>, options: DownloadOptions): Promise<MediaRunResult> {
   const {
     env,
     businessToken,
@@ -306,7 +307,7 @@ export async function downloadPendingMedia(admin: SupabaseClient, options: Downl
     .order("dibuat_pada")
     .limit(limit);
   if (waMessageIds) query = query.in("wa_message_id", waMessageIds);
-  const { data, error } = await query.returns<PendingRow[]>();
+  const { data, error } = await query.overrideTypes<PendingRow[], { merge: false }>();
   if (error) throw new Error(`messages (media tertunda): ${error.message}`);
 
   const resolve = createSourceResolver(env, businessToken);
@@ -326,13 +327,13 @@ export async function downloadPendingMedia(admin: SupabaseClient, options: Downl
 }
 
 async function downloadOne(
-  admin: SupabaseClient,
+  admin: SupabaseClient<Database>,
   row: PendingRow,
   source: MediaSource | null,
   fetchImpl: FetchLike,
   result: MediaRunResult,
 ) {
-  const update = (values: Record<string, unknown>) => admin.from("messages").update(values).eq("id", row.id);
+  const update = (values: TablesUpdate<"messages">) => admin.from("messages").update(values).eq("id", row.id);
 
   if (!source) {
     result.missingKey++;
@@ -392,16 +393,16 @@ export type MediaDetail = {
 };
 
 // Melengkapi pesan yang sudah ada tanpa media id. Mengembalikan jumlah baris.
-export async function attachMediaDetails(admin: SupabaseClient, items: MediaDetail[]): Promise<number> {
+export async function attachMediaDetails(admin: SupabaseClient<Database>, items: MediaDetail[]): Promise<number> {
   if (!items.length) return 0;
   const { data, error } = await admin.rpc("attach_media_details", { p_items: items });
   if (error) throw new Error(`attach_media_details: ${error.message}`);
-  return (data as number) ?? 0;
+  return data ?? 0;
 }
 
 // Token bisnis per WABA dari wa_business_tokens (jalur resmi), didekripsi
 // dengan WHATSAPP_TOKEN_ENCRYPTION_KEY. Hanya untuk client secret key.
-export function supabaseBusinessTokens(admin: SupabaseClient, encryptionKey: string): BusinessTokenLookup {
+export function supabaseBusinessTokens(admin: SupabaseClient<Database>, encryptionKey: string): BusinessTokenLookup {
   return async (wabaId) => {
     const { data, error } = await admin
       .from("wa_business_tokens")

@@ -35,8 +35,7 @@ export async function cachedStages(workspaceId: string): Promise<CachedStage[]> 
     .from("stages")
     .select("id, nama, urutan, tipe")
     .eq("workspace_id", workspaceId)
-    .order("urutan")
-    .returns<CachedStage[]>();
+    .order("urutan");
   // Melempar error supaya kegagalan tidak ikut tersimpan di cache.
   if (error) throw new Error(`Gagal memuat stage: ${error.message}`);
   return data;
@@ -49,8 +48,7 @@ export async function cachedMembers(workspaceId: string): Promise<CachedMember[]
   const { data, error } = await createAdminClient()
     .from("memberships")
     .select("peran, profiles(id, nama, email)")
-    .eq("workspace_id", workspaceId)
-    .returns<{ peran: Peran; profiles: { id: string; nama: string | null; email: string } }[]>();
+    .eq("workspace_id", workspaceId);
   if (error) throw new Error(`Gagal memuat anggota: ${error.message}`);
   return data
     .map((m) => ({ id: m.profiles.id, nama: m.profiles.nama ?? m.profiles.email, peran: m.peran }))
@@ -64,8 +62,7 @@ export async function cachedWaNumbers(workspaceId: string): Promise<CachedNumber
   const { data, error } = await createAdminClient()
     .from("wa_numbers")
     .select("id, label")
-    .eq("workspace_id", workspaceId)
-    .returns<CachedNumber[]>();
+    .eq("workspace_id", workspaceId);
   if (error) throw new Error(`Gagal memuat nomor WA: ${error.message}`);
   return data;
 }

@@ -78,7 +78,7 @@ export const requireWorkspace = cache(
         .select("id, nama, slug, batas_kuning_menit, batas_merah_menit, memberships(peran)")
         .eq("slug", slug)
         .eq("memberships.user_id", userId)
-        .maybeSingle<Workspace & { memberships: { peran: Peran }[] }>(),
+        .maybeSingle(),
     ]);
     // RLS menyembunyikan workspace milik orang lain, jadi tampil sebagai 404.
     if (!row) notFound();
@@ -106,8 +106,7 @@ export const listMyWorkspaces = cache(async (): Promise<MyWorkspace[]> => {
   const { data } = await supabase
     .from("memberships")
     .select("peran, workspaces(nama, slug)")
-    .eq("user_id", user.id)
-    .returns<{ peran: Peran; workspaces: { nama: string; slug: string } }[]>();
+    .eq("user_id", user.id);
 
   return (data ?? [])
     .map((m) => ({ ...m.workspaces, peran: m.peran }))

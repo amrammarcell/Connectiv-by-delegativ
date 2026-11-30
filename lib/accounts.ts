@@ -20,7 +20,7 @@ export async function ensureUser(email: string, nama: string | null): Promise<En
     .from("profiles")
     .select("id")
     .eq("email", normalized)
-    .maybeSingle<{ id: string }>();
+    .maybeSingle();
   if (lookupError) throw new Error(`Gagal mencari user: ${lookupError.message}`);
   if (existing) return { userId: existing.id, tempPassword: null };
 

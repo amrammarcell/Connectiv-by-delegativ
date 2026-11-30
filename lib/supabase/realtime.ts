@@ -1,4 +1,5 @@
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database";
 import { createClient } from "./client";
 
 // Berlangganan Realtime dengan JWT user. Tanpa setAuth eksplisit, channel yang
@@ -6,7 +7,7 @@ import { createClient } from "./client";
 // baris dan tidak ada event yang masuk.
 export function subscribeWithAuth(
   name: string,
-  setup: (channel: RealtimeChannel, supabase: SupabaseClient) => RealtimeChannel,
+  setup: (channel: RealtimeChannel, supabase: SupabaseClient<Database>) => RealtimeChannel,
 ): () => void {
   const supabase = createClient();
   let channel: RealtimeChannel | null = null;

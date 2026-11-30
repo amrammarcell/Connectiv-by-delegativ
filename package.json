@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "db:types": "supabase gen types typescript --linked --schema public > lib/supabase/database.types.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "admin:promote": "node --env-file=.env.local scripts/promote-super-admin.mts",
