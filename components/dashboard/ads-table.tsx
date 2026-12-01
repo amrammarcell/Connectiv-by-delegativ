@@ -65,7 +65,7 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
         </div>
       </div>
       <div className="overflow-x-auto">
-        <Table className="min-w-[900px]">
+        <Table className="min-w-[1000px]">
           <TableHeader>
             <TableRow>
               <TableHead className="pl-5">Iklan</TableHead>
@@ -73,6 +73,7 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
               <TableHead className="text-right">Chat</TableHead>
               <TableHead className="text-right">Closing</TableHead>
               <TableHead className="text-right">Revenue</TableHead>
+              <TableHead className="text-right">Revenue repeat</TableHead>
               <TableHead className="text-right">Biaya / chat</TableHead>
               <TableHead className="text-right font-bold text-foreground">Biaya / closing</TableHead>
               <TableHead className="pr-5 text-right">ROAS</TableHead>
@@ -91,6 +92,7 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
                 <TableCell className="text-right">{r.chat}</TableCell>
                 <TableCell className="text-right">{r.closing}</TableCell>
                 <TableCell className="text-right">{money(r.revenue || null)}</TableCell>
+                <TableCell className="text-right">{money(r.revenue_ulang || null)}</TableCell>
                 <TableCell className="text-right">{money(r.biayaPerChat)}</TableCell>
                 <TableCell className="text-right">
                   <span
@@ -120,6 +122,7 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
                 <TableCell className="text-right">{organic.chat}</TableCell>
                 <TableCell className="text-right">{organic.closing}</TableCell>
                 <TableCell className="text-right">{money(organic.revenue || null)}</TableCell>
+                <TableCell className="text-right">{money(organic.revenue_ulang || null)}</TableCell>
                 <TableCell className="text-right">—</TableCell>
                 <TableCell className="text-right">—</TableCell>
                 <TableCell className="pr-5 text-right">—</TableCell>
@@ -127,7 +130,7 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
             )}
             {!rows.length && (
               <TableRow>
-                <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                   Belum ada data di periode ini.
                 </TableCell>
               </TableRow>

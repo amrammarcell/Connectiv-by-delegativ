@@ -2,7 +2,7 @@
 // awal (server) dan data realtime (klien) punya bentuk yang sama.
 
 export const CONTACT_COLUMNS =
-  "id, workspace_id, nama, nomor_hp, assigned_to, stage_id, sumber, ad_id, referral_headline, pesan_terakhir_pada, pesan_terakhir_cuplikan, arah_pesan_terakhir, menunggu_balasan_sejak, wa_number_id_terakhir" as const;
+  "id, workspace_id, nama, nomor_hp, assigned_to, stage_id, sumber, ad_id, referral_headline, pesan_terakhir_pada, pesan_terakhir_cuplikan, arah_pesan_terakhir, menunggu_balasan_sejak, wa_number_id_terakhir, jumlah_closing, total_closing" as const;
 
 export type InboxContact = {
   id: string;
@@ -19,6 +19,9 @@ export type InboxContact = {
   arah_pesan_terakhir: "masuk" | "keluar" | null;
   menunggu_balasan_sejak: string | null;
   wa_number_id_terakhir: string | null;
+  // Closing yang tidak dibatalkan (badge "Pelanggan lama"), dijaga trigger di DB.
+  jumlah_closing: number;
+  total_closing: number;
 };
 
 export const MESSAGE_COLUMNS =
