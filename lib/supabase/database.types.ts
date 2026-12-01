@@ -302,6 +302,7 @@ export type Database = {
           ctwa_clid: string | null
           dibuat_pada: string
           id: string
+          jumlah_closing: number
           menunggu_balasan_sejak: string | null
           nama: string | null
           nomor_hp: string
@@ -312,6 +313,7 @@ export type Database = {
           referral_source_url: string | null
           stage_id: string | null
           sumber: string
+          total_closing: number
           wa_number_id_terakhir: string | null
           workspace_id: string
         }
@@ -322,6 +324,7 @@ export type Database = {
           ctwa_clid?: string | null
           dibuat_pada?: string
           id?: string
+          jumlah_closing?: number
           menunggu_balasan_sejak?: string | null
           nama?: string | null
           nomor_hp: string
@@ -332,6 +335,7 @@ export type Database = {
           referral_source_url?: string | null
           stage_id?: string | null
           sumber?: string
+          total_closing?: number
           wa_number_id_terakhir?: string | null
           workspace_id: string
         }
@@ -342,6 +346,7 @@ export type Database = {
           ctwa_clid?: string | null
           dibuat_pada?: string
           id?: string
+          jumlah_closing?: number
           menunggu_balasan_sejak?: string | null
           nama?: string | null
           nomor_hp?: string
@@ -352,6 +357,7 @@ export type Database = {
           referral_source_url?: string | null
           stage_id?: string | null
           sumber?: string
+          total_closing?: number
           wa_number_id_terakhir?: string | null
           workspace_id?: string
         }
@@ -386,11 +392,82 @@ export type Database = {
           },
         ]
       }
+      deal_revisions: {
+        Row: {
+          alasan_koreksi: string
+          alasan_lost_baru: Database["public"]["Enums"]["alasan_lost"] | null
+          alasan_lost_lama: Database["public"]["Enums"]["alasan_lost"] | null
+          catatan_baru: string | null
+          catatan_lama: string | null
+          deal_id: string
+          id: string
+          nilai_baru: number | null
+          nilai_lama: number | null
+          oleh_user: string | null
+          pada: string
+          workspace_id: string
+        }
+        Insert: {
+          alasan_koreksi: string
+          alasan_lost_baru?: Database["public"]["Enums"]["alasan_lost"] | null
+          alasan_lost_lama?: Database["public"]["Enums"]["alasan_lost"] | null
+          catatan_baru?: string | null
+          catatan_lama?: string | null
+          deal_id: string
+          id?: string
+          nilai_baru?: number | null
+          nilai_lama?: number | null
+          oleh_user?: string | null
+          pada?: string
+          workspace_id: string
+        }
+        Update: {
+          alasan_koreksi?: string
+          alasan_lost_baru?: Database["public"]["Enums"]["alasan_lost"] | null
+          alasan_lost_lama?: Database["public"]["Enums"]["alasan_lost"] | null
+          catatan_baru?: string | null
+          catatan_lama?: string | null
+          deal_id?: string
+          id?: string
+          nilai_baru?: number | null
+          nilai_lama?: number | null
+          oleh_user?: string | null
+          pada?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_revisions_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_revisions_oleh_user_fkey"
+            columns: ["oleh_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_revisions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deals: {
         Row: {
+          alasan_batal: string | null
           alasan_lost: Database["public"]["Enums"]["alasan_lost"] | null
           catatan: string | null
           contact_id: string
+          dibatalkan_oleh: string | null
+          dibatalkan_pada: string | null
+          dikoreksi_pada: string | null
           id: string
           nilai: number | null
           oleh_user: string | null
@@ -399,9 +476,13 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          alasan_batal?: string | null
           alasan_lost?: Database["public"]["Enums"]["alasan_lost"] | null
           catatan?: string | null
           contact_id: string
+          dibatalkan_oleh?: string | null
+          dibatalkan_pada?: string | null
+          dikoreksi_pada?: string | null
           id?: string
           nilai?: number | null
           oleh_user?: string | null
@@ -410,9 +491,13 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          alasan_batal?: string | null
           alasan_lost?: Database["public"]["Enums"]["alasan_lost"] | null
           catatan?: string | null
           contact_id?: string
+          dibatalkan_oleh?: string | null
+          dibatalkan_pada?: string | null
+          dikoreksi_pada?: string | null
           id?: string
           nilai?: number | null
           oleh_user?: string | null
@@ -426,6 +511,13 @@ export type Database = {
             columns: ["contact_id"]
             isOneToOne: false
             referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deals_dibatalkan_oleh_fkey"
+            columns: ["dibatalkan_oleh"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -1039,6 +1131,10 @@ export type Database = {
         Args: { assigned: string; ws: string }
         Returns: boolean
       }
+      cancel_deal: {
+        Args: { p_alasan: string; p_deal: string }
+        Returns: undefined
+      }
       close_contact: {
         Args: {
           p_alasan: Database["public"]["Enums"]["alasan_lost"]
@@ -1048,6 +1144,16 @@ export type Database = {
           p_status: Database["public"]["Enums"]["status_deal"]
         }
         Returns: string
+      }
+      correct_deal: {
+        Args: {
+          p_alasan_koreksi: string
+          p_alasan_lost: Database["public"]["Enums"]["alasan_lost"]
+          p_catatan: string
+          p_deal: string
+          p_nilai: number
+        }
+        Returns: undefined
       }
       dashboard_ads: {
         Args: { dari: string; p_wa_number?: string; sampai: string; ws: string }
@@ -1076,6 +1182,25 @@ export type Database = {
           nama_campaign: string
           nama_iklan: string
           revenue: number
+          spend: number
+        }[]
+      }
+      dashboard_ads_v3: {
+        Args: {
+          dari: string
+          p_cs?: string
+          p_wa_number?: string
+          sampai: string
+          ws: string
+        }
+        Returns: {
+          chat: number
+          closing: number
+          meta_ad_id: string
+          nama_campaign: string
+          nama_iklan: string
+          revenue: number
+          revenue_ulang: number
           spend: number
         }[]
       }
@@ -1123,6 +1248,23 @@ export type Database = {
         Returns: {
           alasan: Database["public"]["Enums"]["alasan_lost"]
           jumlah: number
+        }[]
+      }
+      dashboard_orders: {
+        Args: {
+          dari: string
+          p_cs?: string
+          p_wa_number?: string
+          sampai: string
+          ws: string
+        }
+        Returns: {
+          order_baru: number
+          order_iklan: number
+          order_ulang: number
+          revenue_baru: number
+          revenue_iklan: number
+          revenue_ulang: number
         }[]
       }
       dashboard_response: {
@@ -1188,6 +1330,7 @@ export type Database = {
           assigned_to: string
           dibaca_pada: string
           id: string
+          jumlah_closing: number
           menunggu_balasan_sejak: string
           nama: string
           nomor_hp: string
@@ -1196,6 +1339,7 @@ export type Database = {
           referral_headline: string
           stage_id: string
           sumber: string
+          total_closing: number
           wa_number_id_terakhir: string
           workspace_id: string
         }[]

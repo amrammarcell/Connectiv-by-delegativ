@@ -5,9 +5,11 @@ import { Suspense } from "react";
 import { ArrowLeft, Megaphone, MessagesSquare } from "lucide-react";
 import { AssignSelect, StageSelect } from "@/components/contacts/contact-controls";
 import { ContactNotes } from "@/components/contacts/contact-notes";
+import { CustomerBadge } from "@/components/deals/customer-badge";
 import { DealButtons } from "@/components/deals/deal-dialog";
+import { DealHistory } from "@/components/deals/deal-history";
 import { CONTACT_COLUMNS } from "@/components/inbox/types";
-import { ALASAN_LABEL, DEAL_COLUMNS, formatRupiah } from "@/lib/deals";
+import { DEAL_COLUMNS, DEAL_REVISION_COLUMNS } from "@/lib/deals";
 import { SettingsSkeleton } from "@/components/states";
 import { formatDateTime, formatPhone } from "@/lib/format";
 import { adLabel } from "@/lib/inbox-filters";
@@ -44,6 +46,7 @@ async function ContactDetail({ params }: { params: Promise<{ slug: string; conta
     { data: notes },
     { data: history },
     { data: deals },
+    { data: revisions },
   ] = await Promise.all([
     getInboxLookups(slug),
     getStages(slug),
@@ -73,6 +76,13 @@ async function ContactDetail({ params }: { params: Promise<{ slug: string; conta
       .eq("contact_id", contactId)
       .eq("workspace_id", ws)
       .order("pada", { ascending: false }),
+    // RLS: revisi hanya terbaca jika deal-nya terbaca.
+    supabase
+      .from("deal_revisions")
+      .select(`${DEAL_REVISION_COLUMNS}, deals!inner(contact_id)`)
+      .eq("deals.contact_id", contactId)
+      .eq("workspace_id", ws)
+      .order("pada", { ascending: true }),
   ]);
   if (error) throw new Error(`contacts: ${error.message}`);
   if (!contact) notFound();
@@ -93,6 +103,7 @@ async function ContactDetail({ params }: { params: Promise<{ slug: string; conta
           </Link>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold tracking-tight sm:text-[22px]">{name}</h1>
+            <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} className="mt-1" />
             <p className="text-[13px] text-muted-foreground">
               {formatPhone(contact.nomor_hp)}
               {contact.wa_number_id_terakhir && numbers[contact.wa_number_id_terakhir]
@@ -134,29 +145,24 @@ async function ContactDetail({ params }: { params: Promise<{ slug: string; conta
               Kontak dibuat {formatDateTime(contact.dibuat_pada)}
             </p>
             {stages.find((s) => s.id === contact.stage_id)?.tipe === "normal" && (
-              <DealButtons slug={slug} contactId={contact.id} contactName={name} className="border-t pt-4" />
+              <DealButtons
+                slug={slug}
+                contactId={contact.id}
+                contactName={name}
+                repeat={contact.jumlah_closing > 0}
+                className="border-t pt-4"
+              />
             )}
           </section>
 
           {!!deals?.length && (
-            <section aria-labelledby="h-deal" className="rounded-xl border bg-card p-5">
-              <h2 id="h-deal" className="text-base font-bold">
-                Riwayat deal
-              </h2>
-              <ul className="mt-3 flex flex-col gap-2.5">
-                {deals.map((d) => (
-                  <li key={d.id} className="flex flex-col text-sm">
-                    <span className={d.status === "closing" ? "font-semibold text-[#05603a]" : "font-semibold text-[#b42318]"}>
-                      {d.status === "closing" ? `Closing · ${formatRupiah(d.nilai ?? 0)}` : `Lost · ${ALASAN_LABEL[d.alasan_lost!]}`}
-                    </span>
-                    {d.catatan && <span className="text-muted-foreground">{d.catatan}</span>}
-                    <span className="text-xs text-muted-foreground" suppressHydrationWarning>
-                      {d.oleh_user ? (people[d.oleh_user] ?? "Pengguna") : "Sistem"} · {formatDateTime(d.pada)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <DealHistory
+              slug={slug}
+              deals={deals}
+              revisions={revisions ?? []}
+              people={people}
+              actor={{ userId: access.user.id, peran: access.peran, isSuperAdmin: access.user.isSuperAdmin }}
+            />
           )}
 
           <section aria-labelledby="h-atribusi" className="flex gap-3 rounded-xl border bg-card p-5">
