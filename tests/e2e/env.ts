@@ -1,0 +1,127 @@
+import { existsSync, readFileSync } from "node:fs";
+import { randomInt } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database";
+
+// Konfigurasi dan data uji E2E.
+//
+// Akun: env E2E_OWNER_EMAIL/E2E_OWNER_PASSWORD/E2E_CS_EMAIL/E2E_CS_PASSWORD
+// (CI), atau .qa-credentials.json dari `npm run seed:dev` (lokal). Nilainya
+// tidak pernah dicetak.
+//
+// Data yang dibuat test selalu berawalan E2E_PREFIX (nama kontak) dan
+// `wamid.e2e.` (pesan), lalu dihapus di afterAll dan sekali lagi di
+// global-teardown (jaga-jaga jika run terhenti). Kontak demo yang sudah ada
+// tidak disentuh.
+
+export const WORKSPACE_SLUG = process.env.E2E_WORKSPACE ?? "demo";
+export const E2E_PREFIX = "E2E-TEST";
+
+type Role = "owner" | "cs";
+type Account = { email: string; password: string };
+
+export function account(role: Role): Account {
+  const upper = role.toUpperCase();
+  const email = process.env[`E2E_${upper}_EMAIL`];
+  const password = process.env[`E2E_${upper}_PASSWORD`];
+  if (email && password) return { email, password };
+  if (existsSync(".qa-credentials.json")) {
+    const all = JSON.parse(readFileSync(".qa-credentials.json", "utf8")) as Record<Role, Account>;
+    if (all[role]?.email && all[role]?.password) return { email: all[role].email, password: all[role].password };
+  }
+  throw new Error(`Akun E2E ${role} tidak ditemukan: isi E2E_${upper}_EMAIL/PASSWORD atau jalankan npm run seed:dev.`);
+}
+
+export const authFile = (role: Role) => `tests/e2e/.auth/${role}.json`;
+
+export function adminClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error("E2E butuh NEXT_PUBLIC_SUPABASE_URL dan SUPABASE_SECRET_KEY.");
+  return createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+export type Admin = ReturnType<typeof adminClient>;
+
+export async function workspaceId(admin: Admin): Promise<string> {
+  const { data, error } = await admin.from("workspaces").select("id").eq("slug", WORKSPACE_SLUG).single();
+  if (error) throw new Error(`Workspace ${WORKSPACE_SLUG} tidak ada (jalankan npm run seed:dev): ${error.message}`);
+  return data.id;
+}
+
+export async function userIdByEmail(admin: Admin, email: string): Promise<string> {
+  const { data, error } = await admin.from("profiles").select("id").eq("email", email).single();
+  if (error) throw new Error(`Profil akun E2E tidak ditemukan: ${error.message}`);
+  return data.id;
+}
+
+// Kontak uji dengan satu pesan masuk. Nomor 62800… (blok yang tidak dipakai
+// operator seluler) supaya tidak mungkin bentrok dengan kontak sungguhan.
+export async function createTestContact(
+  admin: Admin,
+  opts: { workspaceId: string; label: string; assignedTo?: string | null },
+) {
+  const run = randomInt(10_000_000, 99_999_999);
+  const { data: stage, error: stageError } = await admin
+    .from("stages")
+    .select("id")
+    .eq("workspace_id", opts.workspaceId)
+    .eq("tipe", "normal")
+    .order("urutan")
+    .limit(1)
+    .single();
+  if (stageError) throw stageError;
+
+  const nama = `${E2E_PREFIX} ${opts.label} ${run}`;
+  const { data, error } = await admin
+    .from("contacts")
+    .insert({
+      workspace_id: opts.workspaceId,
+      nomor_hp: `62800${run}`,
+      nama,
+      sumber: "organik",
+      stage_id: stage.id,
+      assigned_to: opts.assignedTo ?? null,
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  await insertIncoming(admin, { workspaceId: opts.workspaceId, contactId: data.id, isi: `Halo dari ${nama}` });
+  return { id: data.id, nama };
+}
+
+// Pesan masuk seperti hasil ingest webhook: pesan + ringkasan di kontak
+// (inbox hanya menampilkan kontak yang punya pesan_terakhir_pada).
+export async function insertIncoming(admin: Admin, opts: { workspaceId: string; contactId: string; isi: string }) {
+  const now = new Date().toISOString();
+  const { error } = await admin.from("messages").insert({
+    workspace_id: opts.workspaceId,
+    contact_id: opts.contactId,
+    wa_message_id: `wamid.e2e.${opts.contactId}.${Date.now()}.${randomInt(1000)}`,
+    arah: "masuk",
+    tipe: "text",
+    isi: opts.isi,
+    dikirim_pada: now,
+  });
+  if (error) throw error;
+  const { error: contactError } = await admin
+    .from("contacts")
+    .update({
+      pesan_terakhir_pada: now,
+      pesan_terakhir_cuplikan: opts.isi.slice(0, 120),
+      arah_pesan_terakhir: "masuk",
+      menunggu_balasan_sejak: now,
+    })
+    .eq("id", opts.contactId);
+  if (contactError) throw contactError;
+}
+
+// Menghapus semua kontak uji (pesan, deal, catatan, riwayat stage ikut
+// terhapus lewat ON DELETE CASCADE).
+export async function deleteTestContacts(admin: Admin, ids?: string[]) {
+  const ws = await workspaceId(admin);
+  let query = admin.from("contacts").delete().eq("workspace_id", ws).like("nama", `${E2E_PREFIX} %`);
+  if (ids) query = query.in("id", ids);
+  const { error } = await query;
+  if (error) throw error;
+}

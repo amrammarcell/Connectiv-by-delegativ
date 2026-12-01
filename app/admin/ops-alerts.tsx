@@ -28,7 +28,7 @@ export async function OpsAlerts() {
       .select("id, jenis, judul, detail, jumlah, pertama_pada, terakhir_pada, email_terkirim")
       .is("selesai_pada", null)
       .order("terakhir_pada", { ascending: false })
-      .returns<OpsAlert[]>(),
+      .overrideTypes<Pick<OpsAlert, "jenis">[]>(),
     supabase
       .from("sync_runs")
       .select("selesai")
@@ -36,8 +36,8 @@ export async function OpsAlerts() {
       .eq("status", "ok")
       .order("mulai", { ascending: false })
       .limit(1)
-      .maybeSingle<{ selesai: string | null }>(),
-    supabase.from("sync_runs").select("id").eq("jenis", "cron_harian").limit(1).maybeSingle<{ id: string }>(),
+      .maybeSingle(),
+    supabase.from("sync_runs").select("id").eq("jenis", "cron_harian").limit(1).maybeSingle(),
   ]);
 
   // Detak cron hanya dinilai setelah cron pernah berjalan dengan kode ini.

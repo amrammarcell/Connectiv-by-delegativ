@@ -4,10 +4,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, Megaphone, MessagesSquare } from "lucide-react";
 import { AssignSelect, StageSelect } from "@/components/contacts/contact-controls";
-import { ContactNotes, type Note } from "@/components/contacts/contact-notes";
+import { ContactNotes } from "@/components/contacts/contact-notes";
 import { DealButtons } from "@/components/deals/deal-dialog";
-import { CONTACT_COLUMNS, type InboxContact } from "@/components/inbox/types";
-import { ALASAN_LABEL, DEAL_COLUMNS, formatRupiah, type Deal } from "@/lib/deals";
+import { CONTACT_COLUMNS } from "@/components/inbox/types";
+import { ALASAN_LABEL, DEAL_COLUMNS, formatRupiah } from "@/lib/deals";
 import { SettingsSkeleton } from "@/components/states";
 import { formatDateTime, formatPhone } from "@/lib/format";
 import { adLabel } from "@/lib/inbox-filters";
@@ -53,29 +53,26 @@ async function ContactDetail({ params }: { params: Promise<{ slug: string; conta
       .select(`${CONTACT_COLUMNS}, ctwa_clid, referral_source_url, referral_pada, dibuat_pada`)
       .eq("id", contactId)
       .eq("workspace_id", ws)
-      .maybeSingle<InboxContact & { ctwa_clid: string | null; referral_source_url: string | null; referral_pada: string | null; dibuat_pada: string }>(),
+      .maybeSingle(),
     supabase
       .from("contact_notes")
       .select("id, isi, pada, oleh_user")
       .eq("contact_id", contactId)
       .eq("workspace_id", ws)
-      .order("pada", { ascending: false })
-      .returns<Note[]>(),
+      .order("pada", { ascending: false }),
     supabase
       .from("stage_history")
       .select("id, dari_stage, ke_stage, oleh_user, pada")
       .eq("contact_id", contactId)
       .eq("workspace_id", ws)
       .order("pada", { ascending: false })
-      .limit(50)
-      .returns<{ id: string; dari_stage: string | null; ke_stage: string | null; oleh_user: string | null; pada: string }[]>(),
+      .limit(50),
     supabase
       .from("deals")
       .select(DEAL_COLUMNS)
       .eq("contact_id", contactId)
       .eq("workspace_id", ws)
-      .order("pada", { ascending: false })
-      .returns<Deal[]>(),
+      .order("pada", { ascending: false }),
   ]);
   if (error) throw new Error(`contacts: ${error.message}`);
   if (!contact) notFound();

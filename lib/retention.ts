@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database";
 
 // Retensi data operasional (dipanggil cron harian): webhook_events yang sudah
 // diproses dan sync_runs lebih tua dari RETENTION_DAYS dihapus. Webhook yang
@@ -9,7 +10,7 @@ export const RETENTION_DAYS = 90;
 export type RetentionResult = { webhookEvents: number; syncRuns: number; cutoff: string };
 
 export async function purgeOldRecords(
-  admin: SupabaseClient,
+  admin: SupabaseClient<Database>,
   options: { now?: Date; days?: number } = {},
 ): Promise<RetentionResult> {
   const { now = new Date(), days = RETENTION_DAYS } = options;

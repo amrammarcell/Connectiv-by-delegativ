@@ -43,7 +43,8 @@ async function Conversation({ params }: { params: Promise<{ slug: string; contac
       .select(CONTACT_COLUMNS)
       .eq("id", contactId)
       .eq("workspace_id", access.workspace.id)
-      .maybeSingle<InboxContact>(),
+      .maybeSingle()
+      .overrideTypes<Pick<InboxContact, "sumber">>(),
     // Halaman pesan terbaru; pesan lama dimuat dari klien ("Muat pesan lama").
     // Satu baris ekstra untuk tahu apakah masih ada pesan lebih lama.
     supabase
@@ -54,7 +55,8 @@ async function Conversation({ params }: { params: Promise<{ slug: string; contac
       .order("dikirim_pada", { ascending: false })
       .order("id", { ascending: false })
       .limit(MESSAGE_PAGE_SIZE + 1)
-      .returns<InboxMessage[]>(),
+      // media_status: kolom text dengan check constraint (generator tidak tahu nilainya).
+      .overrideTypes<Pick<InboxMessage, "media_status">[]>(),
   ]);
   if (error) throw new Error(`contacts: ${error.message}`);
   if (!contact) notFound();

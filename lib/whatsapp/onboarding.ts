@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import {
   exchangeCode,
@@ -202,7 +203,7 @@ function check<T>(res: { data: T; error: { message: string } | null }, what: str
 
 const CANDIDATE_COLUMNS = "id, phone_number_id, waba_id, sync_kontak_status, sync_riwayat_status, sync_batas";
 
-export function supabaseOnboardingStore(admin: SupabaseClient): OnboardingStore {
+export function supabaseOnboardingStore(admin: SupabaseClient<Database>): OnboardingStore {
   return {
     async tokenWorkspace(wabaId) {
       const data = check(
@@ -239,7 +240,7 @@ export function supabaseOnboardingStore(admin: SupabaseClient): OnboardingStore 
         await admin.from("wa_numbers").select("id, workspace_id").eq("phone_number_id", phoneNumberId).maybeSingle(),
         "wa_numbers",
       );
-      return (data as { id: string; workspace_id: string } | null) ?? null;
+      return data ?? null;
     },
     async insertResmiNumber(row, now) {
       const data = check(
@@ -276,7 +277,7 @@ export function supabaseOnboardingStore(admin: SupabaseClient): OnboardingStore 
       const data = check(
         await admin
           .from("wa_numbers")
-          .update({ [column]: "memproses" })
+          .update(kind === "kontak" ? { sync_kontak_status: "memproses" } : { sync_riwayat_status: "memproses" })
           .eq("id", id)
           .in(column, ["belum", "gagal"])
           .select("id"),

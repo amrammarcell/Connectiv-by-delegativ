@@ -23,7 +23,7 @@ export const getInboxLookups = cache(async (slug: string) => {
     supabase.rpc("workspace_ad_names", { ws: wsId }),
   ]);
   // Fungsi nama iklan bisa belum ada (migrasi belum diterapkan): cukup kosong.
-  const adRows = (ads.error ? [] : (ads.data ?? [])) as { meta_ad_id: string; nama: string | null }[];
+  const adRows = ads.error ? [] : (ads.data ?? []);
 
   const toLookup = (rows: { id: string; label: string }[]): Lookup =>
     Object.fromEntries(rows.map((r) => [r.id, r.label]));

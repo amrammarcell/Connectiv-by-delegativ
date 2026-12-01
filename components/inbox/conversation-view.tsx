@@ -88,7 +88,7 @@ export function ConversationView({
       .order("dikirim_pada", { ascending: false })
       .order("id", { ascending: false })
       .limit(MESSAGE_PAGE_SIZE + 1)
-      .returns<InboxMessage[]>();
+      .overrideTypes<Pick<InboxMessage, "media_status">[]>();
     if (error) {
       setOlderState("error");
       return;
@@ -124,7 +124,8 @@ export function ConversationView({
                 .from("messages")
                 .select(MESSAGE_COLUMNS)
                 .eq("id", (payload.new as { id: string }).id)
-                .single<InboxMessage>();
+                .single()
+                .overrideTypes<Pick<InboxMessage, "media_status">>();
               if (!data) return;
               setMessages((current) =>
                 current.some((m) => m.id === data.id)

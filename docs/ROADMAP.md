@@ -96,12 +96,14 @@ Label: 👤 dikerjakan Anda (akun, dokumen, keputusan, klien) · 🤖 dikerjakan
 ## 6. Kualitas kode dan perawatan rutin
 **Fokus:** mudah dirawat dan aman diubah.
 
-- [ ] 🤖 Tipe TypeScript otomatis dari skema Supabase (gantikan `.returns<>()` manual)
-- [ ] 🤖 Test end-to-end (Playwright): login, chat masuk, pindah stage, Closing/Lost, dashboard
-- [ ] 🤖 CI menjalankan test RLS terhadap project Supabase khusus test
-- [ ] 🤖 Rapikan duplikasi query (lookup stage/anggota/nomor) ke satu modul
-- [ ] 🤖 Update dependency bulanan + `npm audit`
-- [ ] 👤 Pindahkan folder proyek ke luar OneDrive (mis. `C:\dev\connectiv`)
+- [x] 🤖 Tipe TypeScript otomatis dari skema Supabase (gantikan `.returns<>()` manual): `npm run db:types` → `lib/supabase/database.types.ts`, dipakai ketiga client lewat `lib/supabase/database.ts`
+- [x] 🤖 Test end-to-end (Playwright): login, chat masuk, pindah stage, Closing/Lost, dashboard, smoke HP: `npm run test:e2e` (`tests/e2e/`, terpisah dari `npm test`)
+- [x] 🤖 CI menjalankan test RLS dan E2E terhadap project Supabase khusus test (job dilewati selama rahasia belum diisi)
+- [ ] 👤 Buat project Supabase khusus test, terapkan migrasi, isi rahasia `TEST_SUPABASE_*` di GitHub (`docs/SETUP.md` §9)
+- [x] 🤖 Rapikan duplikasi query (lookup stage/anggota/nomor/keanggotaan/daftar workspace) ke `lib/workspace-data.ts`
+- [x] 🤖 Test `dashboard_response` tidak lagi gagal saat dijalankan 00:00–02:00 WIB
+- [ ] 🤖 Update dependency bulanan + `npm audit` (terakhir 30 Nov 2026: patch/minor terbaru, 0 kerentanan; major ESLint 10 dan TypeScript 7 ditunda)
+- [x] 👤 Pindahkan folder proyek ke luar OneDrive (sekarang `D:\Projects\Connectiv-by-delegativ`)
 - ✅ Setiap perubahan diuji otomatis di CI sebelum masuk `main`
 
 ## 7. Operasional pilot dan metrik

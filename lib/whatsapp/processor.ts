@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/lib/supabase/database";
 import { normalize, type AccountUpdate, type NormalizedMessage, type NormalizedUpdate } from "./adapter";
 import { attachMediaDetails } from "./media";
 import { parseEnvelope } from "./webhook";
@@ -16,7 +17,7 @@ export type IngestOutcome = "inserted" | "duplicate" | "unknown_number";
 
 // Satu pesan lewat fungsi lama ingest_message. Dipertahankan untuk test dan
 // kompatibilitas; processor memakai ingestBatch.
-export async function ingestMessage(admin: SupabaseClient, m: NormalizedMessage): Promise<IngestOutcome> {
+export async function ingestMessage(admin: SupabaseClient<Database>, m: NormalizedMessage): Promise<IngestOutcome> {
   const { data, error } = await admin.rpc("ingest_message", {
     p_phone_number_id: m.phoneNumberId,
     p_wa_message_id: m.waMessageId,
@@ -36,7 +37,7 @@ export async function ingestMessage(admin: SupabaseClient, m: NormalizedMessage)
   return data as IngestOutcome;
 }
 
-export type IngestItem = Record<string, unknown>;
+export type IngestItem = { [key: string]: Json | undefined };
 
 export function toIngestItem(m: NormalizedMessage | NormalizedUpdate): IngestItem {
   if ("kind" in m) {
@@ -102,7 +103,7 @@ function isTransient(message: string) {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Satu panggilan ingest_messages untuk satu batch (pesan, edit, revoke).
-export async function ingestBatch(admin: SupabaseClient, items: IngestItem[]): Promise<BatchResult> {
+export async function ingestBatch(admin: SupabaseClient<Database>, items: IngestItem[]): Promise<BatchResult> {
   if (!items.length) return emptyBatchResult();
   for (let attempt = 1; ; attempt++) {
     const { data, error } = await admin.rpc("ingest_messages", { p_messages: items });
@@ -130,7 +131,7 @@ export async function ingestBatch(admin: SupabaseClient, items: IngestItem[]): P
 }
 
 export async function ingestAll(
-  admin: SupabaseClient,
+  admin: SupabaseClient<Database>,
   messages: NormalizedMessage[],
   updates: NormalizedUpdate[] = [],
   batchSize = INGEST_BATCH_SIZE,
@@ -197,7 +198,7 @@ export function accountUpdateApplies(
 // mengenai semua nomor di WABA itu; event yang membawa phone_number hanya
 // nomor tersebut. Mengembalikan jumlah nomor yang berubah.
 export async function applyAccountUpdates(
-  admin: SupabaseClient,
+  admin: SupabaseClient<Database>,
   updates: AccountUpdate[],
   ctx: AccountUpdateContext = {},
 ): Promise<number> {
@@ -211,7 +212,7 @@ export async function applyAccountUpdates(
     if (u.wabaId) query = query.eq("waba_id", u.wabaId);
     const { data, error } = await query;
     if (error) throw new Error(`wa_numbers: ${error.message}`);
-    const ids = ((data ?? []) as NumberForUpdate[])
+    const ids = (data ?? [])
       .filter((n) => !u.phoneNumber || onlyDigits(n.nomor_tampil) === u.phoneNumber)
       .filter((n) => accountUpdateApplies(n, status, ctx))
       .map((n) => n.id);
@@ -243,7 +244,7 @@ export type ProcessResult = BatchResult & {
 // Detail media untuk pesan yang sudah tersimpan tanpa media (riwayat chat:
 // media_placeholder lalu detailnya menyusul). Kegagalan di sini tidak boleh
 // menggagalkan ingest: pesan tetap tersimpan, medianya saja yang belum.
-async function attachMedia(admin: SupabaseClient, messages: NormalizedMessage[]): Promise<string[]> {
+async function attachMedia(admin: SupabaseClient<Database>, messages: NormalizedMessage[]): Promise<string[]> {
   const withMedia = messages.filter((m) => m.media);
   if (!withMedia.length) return [];
   try {
@@ -264,7 +265,7 @@ async function attachMedia(admin: SupabaseClient, messages: NormalizedMessage[])
   return withMedia.map((m) => m.waMessageId);
 }
 
-export async function processWebhookEvent(admin: SupabaseClient, eventId: string): Promise<ProcessResult> {
+export async function processWebhookEvent(admin: SupabaseClient<Database>, eventId: string): Promise<ProcessResult> {
   const { data: event, error } = await admin
     .from("webhook_events")
     .select("id, sumber, diterima_pada, payload_mentah, percobaan, signature_valid, diproses")
@@ -324,7 +325,7 @@ export type PendingResult = BatchResult & {
 // (server action, cron) tidak melewati maxDuration. Setiap event paling banyak
 // diperiksa sekali per panggilan.
 export async function processPendingEvents(
-  admin: SupabaseClient,
+  admin: SupabaseClient<Database>,
   options: { limit?: number; deadline?: number; pageSize?: number } = {},
 ): Promise<PendingResult> {
   const { limit = 1000, deadline = Number.POSITIVE_INFINITY, pageSize = 100 } = options;

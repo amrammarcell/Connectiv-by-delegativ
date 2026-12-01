@@ -3,6 +3,7 @@ import { checkWebhookHealth } from "@/lib/alerts";
 import { defaultNotifier } from "@/lib/alerts-notifier";
 import { mediaEnv, techProviderEnv, whatsappEnv, type WhatsappEnv } from "@/lib/env.server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { Json } from "@/lib/supabase/database";
 import { downloadPendingMedia, supabaseBusinessTokens } from "@/lib/whatsapp/media";
 import { processWebhookEvent } from "@/lib/whatsapp/processor";
 import { firstField, parseEnvelope, resolveWebhookSource, verifyHandshake, verifySignature } from "@/lib/whatsapp/webhook";
@@ -74,7 +75,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/webhooks/wh
     .insert({
       sumber: source.sumber,
       jenis: firstField(envelope),
-      payload_mentah: envelope,
+      // Hasil JSON.parse dari body, jadi pasti JSON valid.
+      payload_mentah: envelope as unknown as Json,
       signature_valid: signatureValid,
       diproses: signatureValid === false,
       error: signatureValid === false ? "signature tidak valid" : null,

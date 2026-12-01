@@ -25,22 +25,6 @@ export default function Page({ params }: PageProps<"/w/[slug]/pengaturan/nomor-w
   );
 }
 
-type NumberDb = {
-  id: string;
-  label: string;
-  nomor_tampil: string | null;
-  cs_pemilik: string | null;
-  status: string;
-  status_alasan: string | null;
-  terakhir_terima_pesan: string | null;
-  tersambung_pada: string;
-  sumber: string;
-  sync_kontak_status: string | null;
-  sync_riwayat_status: string | null;
-  sync_batas: string | null;
-  sync_error: string | null;
-};
-
 async function NumbersSection({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const access = await requireWorkspace(slug);
@@ -60,8 +44,7 @@ async function NumbersSection({ params }: { params: Promise<{ slug: string }> })
       "id, label, nomor_tampil, cs_pemilik, status, status_alasan, terakhir_terima_pesan, tersambung_pada, sumber, sync_kontak_status, sync_riwayat_status, sync_batas, sync_error",
     )
     .eq("workspace_id", access.workspace.id)
-    .order("dibuat_pada")
-    .returns<NumberDb[]>();
+    .order("dibuat_pada");
   const numbers = data ?? [];
 
   // Balasan CS terakhir dari aplikasi per nomor (peringatan 14 hari Coexistence).
@@ -75,7 +58,7 @@ async function NumbersSection({ params }: { params: Promise<{ slug: string }> })
         .eq("dari_history", false)
         .order("dikirim_pada", { ascending: false })
         .limit(1)
-        .maybeSingle<{ dikirim_pada: string }>();
+        .maybeSingle();
       return m?.dikirim_pada ?? null;
     }),
   );

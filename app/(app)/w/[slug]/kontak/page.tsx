@@ -60,7 +60,8 @@ async function ContactsLoader({
       .order("pesan_terakhir_pada", { ascending: false, nullsFirst: false })
       .order("id", { ascending: false })
       .range(from, from + CONTACTS_PAGE_SIZE - 1)
-      .returns<InboxContact[]>(),
+      // sumber: kolom text dengan check constraint.
+      .overrideTypes<Pick<InboxContact, "sumber">[]>(),
   ]);
   if (error) throw new Error(`contacts: ${error.message}`);
 

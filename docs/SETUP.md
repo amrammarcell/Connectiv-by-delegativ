@@ -43,6 +43,8 @@ npx supabase link --project-ref ghytnrhapfxzwfszdyop  # sekali per clone
 npx supabase db push --remote                         # terapkan migrasi baru
 ```
 
+Setelah skema berubah, perbarui tipe TypeScript: `npm run db:types` (hanya membaca skema project yang di-link, menulis `lib/supabase/database.types.ts`; jangan diedit manual).
+
 Migrasi baru ditulis di `supabase/migrations/<timestamp>_<nama>.sql`. Tanpa Docker, tidak ada database lokal: migrasi langsung diterapkan ke project dev, lalu `npm test` menjalankan test RLS terhadapnya.
 
 ## 5. Akun
@@ -84,3 +86,35 @@ Dualhook dipakai atas nama klien (nomor milik klien sendiri). Webhook-nya memaka
    - Klik **Test Ping** (harus sukses).
 3. Salin **Phone Number ID** dan **WABA ID** dari Dualhook ke `/admin` → Nomor WhatsApp (pilih workspace klien, label, CS pemilik). Webhook yang sempat masuk sebelum nomor didaftarkan langsung diproses.
 4. Pindah ke jalur resmi nanti: di HP, WhatsApp Business → Settings → Account → Business Platform → Disconnect, lalu sambungkan ulang lewat Connectiv. Data kontak dan pesan tetap.
+
+## 9. CI (GitHub Actions) dan project Supabase khusus test
+
+`.github/workflows/ci.yml` berjalan di setiap pull request dan push ke `main`:
+
+| Job | Isi | Butuh rahasia? |
+|---|---|---|
+| `check` | `lint`, `typecheck`, test unit (`npm test`; test RLS/integrasi otomatis dilewati), `build` | Tidak |
+| `integration` | Test RLS dan integrasi (`npx vitest run --project integration`) | Ya |
+| `e2e` | `npm run seed:dev` lalu Playwright (`npm run test:e2e`) terhadap dev server di runner | Ya |
+
+Selama rahasia di bawah belum diisi, `integration` dan `e2e` **dilewati** (bukan gagal); CI tetap hijau dengan job `check` saja.
+
+👤 **Yang perlu disiapkan:**
+
+1. **Buat project Supabase terpisah khusus test** (mis. `connectiv-test`, paket Free cukup). Jangan pakai `connectiv-dev`: project itu dipakai produksi, sedangkan test membuat dan menghapus user, workspace, dan kontak, dan `seed:dev` mengganti password akun QA setiap run.
+2. Terapkan semua migrasi ke project test (sekali, lalu setiap ada migrasi baru, sebelum PR-nya di-merge):
+   ```bash
+   npx supabase db push --db-url "postgresql://postgres.<ref-test>:<password>@<host-pooler>:5432/postgres"
+   ```
+   Connection string ada di dashboard project test → **Connect**. Pastikan `<ref-test>` adalah project test, bukan `ghytnrhapfxzwfszdyop`.
+3. Di GitHub: repository → **Settings → Secrets and variables → Actions → New repository secret**, isi dari project test (Project Settings → API Keys):
+
+| Secret | Nilai |
+|---|---|
+| `TEST_SUPABASE_URL` | Project URL project test |
+| `TEST_SUPABASE_PUBLISHABLE_KEY` | Publishable key project test |
+| `TEST_SUPABASE_SECRET_KEY` | Secret key project test |
+
+Akun E2E tidak perlu disimpan sebagai rahasia: job `e2e` menjalankan `seed:dev` yang membuat workspace `demo` dan akun QA dengan password acak baru di runner. Rahasia tidak dikirim ke pull request dari fork, jadi PR dari fork hanya menjalankan `check`.
+
+**Menjalankan E2E di laptop:** `npm run seed:dev` (sekali), lalu `npm run test:e2e`. Playwright menyalakan dev server di port 3006 (atau memakai yang sudah jalan di port itu). Browser: `npx playwright install chromium` (sekali). Test hanya membuat kontak berawalan `E2E-TEST` di workspace `demo` dan menghapusnya setelah selesai.

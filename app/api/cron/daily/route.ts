@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     .from("sync_runs")
     .insert({ jenis: "cron_harian", status: "berjalan" })
     .select("id")
-    .single<{ id: string }>();
+    .single();
   const finishRun = async (status: "ok" | "gagal", error: string | null) => {
     if (run) await admin.from("sync_runs").update({ status, selesai: new Date().toISOString(), error }).eq("id", run.id);
   };

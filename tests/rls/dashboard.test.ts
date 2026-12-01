@@ -12,6 +12,11 @@ describe.skipIf(!supabaseEnabled)("dashboard + sync Meta Ads", { timeout: 90_000
   let cs: TestUser;
   let accountId: string;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+  // Pesan uji waktu balas ditaruh pada jam tetap kemarin (10:00 WIB), supaya
+  // tanggalnya tidak bergantung jam test dijalankan (dulu now−2 jam: gagal
+  // 00:00–02:00 WIB karena jatuh ke tanggal kemarin).
+  const responseBase = Date.parse(`${today}T10:00:00+07:00`) - 24 * 60 * 60 * 1000;
+  const responseDay = new Date(responseBase).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
   // Meta palsu: 2 iklan, 2 hari.
   const fakeMeta = async () => ({
@@ -74,7 +79,7 @@ describe.skipIf(!supabaseEnabled)("dashboard + sync Meta Ads", { timeout: 90_000
     if (lostError) throw lostError;
 
     // Respon: pesan masuk 10:00, dibalas 10:06 (6 menit) untuk satu kontak CS.
-    const base = Date.now() - 2 * 60 * 60 * 1000;
+    const base = responseBase;
     const msgs = [
       { arah: "masuk", t: 0 },
       { arah: "keluar", t: 6 },
@@ -143,7 +148,7 @@ describe.skipIf(!supabaseEnabled)("dashboard + sync Meta Ads", { timeout: 90_000
   });
 
   it("dashboard_response menghitung median waktu balas per CS", async () => {
-    const { data } = await owner.client.rpc("dashboard_response", { ws, dari: today, sampai: today });
+    const { data } = await owner.client.rpc("dashboard_response", { ws, dari: responseDay, sampai: responseDay });
     const total = (data as { is_total: boolean; total: number; dibalas: number; median_menit: number }[]).find((r) => r.is_total);
     expect(total).toMatchObject({ total: 2, dibalas: 2 });
     expect(Number(total!.median_menit)).toBe(13);

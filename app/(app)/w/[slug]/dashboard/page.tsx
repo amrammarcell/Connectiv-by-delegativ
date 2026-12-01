@@ -7,13 +7,13 @@ import { FilterForm } from "@/components/filter-form";
 import { DashboardSkeleton } from "@/components/states";
 import { PageHeader } from "@/components/page-header";
 import { logPageVisit } from "@/lib/activity";
-import { cheapChatInsight, dateRange, parseRange, RANGES, summarize, withMetrics, type AdRow } from "@/lib/dashboard";
-import { ALASAN_LABEL, formatRupiah, type AlasanLost } from "@/lib/deals";
+import { requireWorkspace } from "@/lib/auth";
+import { cheapChatInsight, dateRange, parseRange, RANGES, summarize, withMetrics } from "@/lib/dashboard";
+import { ALASAN_LABEL, formatRupiah } from "@/lib/deals";
 import { formatDuration } from "@/lib/response-time";
-import { getInboxLookups } from "@/lib/inbox";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { getMembers } from "@/lib/workspace-data";
+import { getMembers, getWaNumberLabels } from "@/lib/workspace-data";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -27,18 +27,6 @@ export default function Page({ params, searchParams }: PageProps<"/w/[slug]/dash
     </>
   );
 }
-
-type FunnelRow = { nama: string; tipe: string; jumlah: number };
-type LostRow = { alasan: AlasanLost; jumlah: number };
-type ResponseRow = {
-  assigned_to: string | null;
-  is_total: boolean;
-  total: number;
-  dibalas: number;
-  median_menit: number | null;
-  p90_menit: number | null;
-  cepat: number;
-};
 
 const compact = (v: number) =>
   v >= 1_000_000
@@ -55,7 +43,7 @@ async function DashboardContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const { access, numbers } = await getInboxLookups(slug);
+  const [access, numbers] = await Promise.all([requireWorkspace(slug), getWaNumberLabels(slug)]);
   if (!(access.canManage || access.peran === "supervisor")) {
     return (
       <p className="m-7 max-w-xl rounded-xl border bg-card p-6 text-sm text-muted-foreground">
@@ -90,11 +78,11 @@ async function DashboardContent({
     return `/w/${slug}/dashboard?${params}`;
   };
   const filtered = Boolean(nomor || cs);
-  const funnelData = (funnel.data ?? []) as FunnelRow[];
-  const lostData = (lost.data ?? []) as LostRow[];
-  const responseData = (response.data ?? []) as ResponseRow[];
+  const funnelData = funnel.data ?? [];
+  const lostData = lost.data ?? [];
+  const responseData = response.data ?? [];
 
-  const rows = ((ads.data ?? []) as AdRow[]).map(withMetrics);
+  const rows = (ads.data ?? []).map(withMetrics);
   const s = summarize(rows);
   const insight = cheapChatInsight(rows);
   const funnelRows = funnelData;

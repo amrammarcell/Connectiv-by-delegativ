@@ -5,21 +5,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireSuperAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import { getAllWorkspaces } from "@/lib/workspace-data";
 import { AdminHeader } from "../admin-header";
 
 export const metadata: Metadata = { title: "Log akses Super Admin" };
 
 const LIMIT = 200;
-
-type LogRow = {
-  id: number;
-  user_email: string;
-  workspace_id: string | null;
-  workspace_slug: string;
-  path: string;
-  aksi: "lihat" | "aksi";
-  pada: string;
-};
 
 export default function Page({ searchParams }: PageProps<"/admin/log-akses">) {
   return (
@@ -37,13 +28,8 @@ export default function Page({ searchParams }: PageProps<"/admin/log-akses">) {
 async function LogContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireSuperAdmin();
   const query = await searchParams;
-  const supabase = await createClient();
-  const { data: workspaces } = await supabase
-    .from("workspaces")
-    .select("id, nama, slug")
-    .order("nama")
-    .returns<{ id: string; nama: string; slug: string }[]>();
-  const selected = (workspaces ?? []).find((w) => w.slug === query.ws);
+  const [supabase, workspaces] = await Promise.all([createClient(), getAllWorkspaces()]);
+  const selected = workspaces.find((w) => w.slug === query.ws);
 
   // RLS: hanya Super Admin yang bisa membaca; tidak ada yang bisa mengubah.
   let logQuery = supabase
@@ -52,8 +38,8 @@ async function LogContent({ searchParams }: { searchParams: Promise<Record<strin
     .order("pada", { ascending: false })
     .limit(LIMIT);
   if (selected) logQuery = logQuery.eq("workspace_id", selected.id);
-  const { data: rows, error } = await logQuery.returns<LogRow[]>();
-  const names = new Map((workspaces ?? []).map((w) => [w.id, w.nama]));
+  const { data: rows, error } = await logQuery;
+  const names = new Map(workspaces.map((w) => [w.id, w.nama]));
 
   return (
     <section aria-labelledby="h-log" className="rounded-xl border bg-card">
@@ -72,7 +58,7 @@ async function LogContent({ searchParams }: { searchParams: Promise<Record<strin
           <FilterLink href="/admin/log-akses" active={!selected}>
             Semua
           </FilterLink>
-          {(workspaces ?? []).map((w) => (
+          {workspaces.map((w) => (
             <FilterLink key={w.id} href={`/admin/log-akses?ws=${encodeURIComponent(w.slug)}`} active={w.id === selected?.id}>
               {w.nama}
             </FilterLink>

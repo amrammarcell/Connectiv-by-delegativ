@@ -5,7 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  # Lint, typecheck, test unit, build. Tanpa rahasia: test integrasi/RLS
+  # otomatis dilewati karena env Supabase kosong.
   check:
     runs-on: ubuntu-latest
     steps:
@@ -22,3 +27,85 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+
+  # Job berikut butuh project Supabase KHUSUS TEST (bukan connectiv-dev yang
+  # dipakai produksi). Rahasia repository: TEST_SUPABASE_URL,
+  # TEST_SUPABASE_PUBLISHABLE_KEY, TEST_SUPABASE_SECRET_KEY (docs/SETUP.md §9).
+  # Jika belum diisi, job dilewati (bukan gagal).
+  # Rahasia tidak bisa dipakai di `if:` tingkat job, jadi dicek di sini.
+  supabase-secrets:
+    runs-on: ubuntu-latest
+    outputs:
+      available: ${{ steps.check.outputs.available }}
+    steps:
+      - id: check
+        env:
+          URL: ${{ secrets.TEST_SUPABASE_URL }}
+          PUBLISHABLE: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
+          SECRET: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -n "$URL" ] && [ -n "$PUBLISHABLE" ] && [ -n "$SECRET" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Rahasia TEST_SUPABASE_* belum diisi: test RLS/integrasi dan E2E dilewati."
+          fi
+
+  integration:
+    needs: [check, supabase-secrets]
+    if: needs.supabase-secrets.outputs.available == 'true'
+    runs-on: ubuntu-latest
+    # Satu run sekaligus per project test (test membuat/menghapus data).
+    concurrency: supabase-test-project
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: RLS dan integrasi
+        run: npx vitest run --project integration
+
+  e2e:
+    needs: [check, supabase-secrets, integration]
+    if: needs.supabase-secrets.outputs.available == 'true'
+    runs-on: ubuntu-latest
+    concurrency: supabase-test-project
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Dev server, seed, dan Playwright membaca .env.local (tidak di-commit,
+      # hanya ada di runner ini).
+      - name: Tulis .env.local dari rahasia
+        env:
+          URL: ${{ secrets.TEST_SUPABASE_URL }}
+          PUBLISHABLE: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
+          SECRET: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+        run: |
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE"
+            echo "SUPABASE_SECRET_KEY=$SECRET"
+          } > .env.local
+      # Workspace demo + akun QA (password baru tiap run, ke .qa-credentials.json).
+      - run: npm run seed:dev
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

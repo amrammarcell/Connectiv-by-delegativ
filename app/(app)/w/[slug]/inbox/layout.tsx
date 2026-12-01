@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { InboxHeader } from "@/components/inbox/inbox-header";
-import { InboxList, type InboxRow, type InboxSummary } from "@/components/inbox/inbox-list";
+import { InboxList, type InboxRow } from "@/components/inbox/inbox-list";
 import { INBOX_PAGE_SIZE } from "@/components/inbox/types";
 import { InboxShellSkeleton } from "@/components/states";
 import { EMPTY_FILTERS, inboxRpcArgs } from "@/lib/inbox-filters";
@@ -38,13 +38,14 @@ async function InboxListLoader({ params }: { params: Promise<{ slug: string }> }
     supabase.rpc("inbox_summary", { ws: access.workspace.id }),
   ]);
   if (page.error) throw new Error(`inbox_contacts: ${page.error.message}`);
-  const s = (summary.data as InboxSummary[] | null)?.[0];
+  const s = summary.data?.[0];
   const canFilterByCs = access.canManage || access.peran === "supervisor";
 
   return (
     <InboxList
       slug={slug}
       workspaceId={access.workspace.id}
+      // sumber: kolom text dengan check constraint.
       initialContacts={(page.data ?? []) as InboxRow[]}
       initialSummary={
         s ? { total: Number(s.total), menunggu: Number(s.menunggu), iklan: Number(s.iklan), belum_dibaca: Number(s.belum_dibaca) } : null

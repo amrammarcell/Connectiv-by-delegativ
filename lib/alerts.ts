@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database";
 
 // Alert operasional untuk kegagalan cron harian, pemrosesan webhook, dan sync
 // iklan. Satu alert terbuka per jenis (tabel ops_alerts); notifikasi dikirim
@@ -53,7 +54,7 @@ function logStructured(level: "error" | "info", payload: Record<string, unknown>
 }
 
 export async function raiseAlert(
-  admin: SupabaseClient,
+  admin: SupabaseClient<Database>,
   alert: AlertInput,
   notifier: Notifier | null,
 ): Promise<{ baru: boolean; emailed: boolean }> {
@@ -68,7 +69,7 @@ export async function raiseAlert(
     // Tabel alert tidak bisa ditulis: tetap coba kirim notifikasi.
     logStructured("error", { jenis: alert.jenis, judul: "raise_ops_alert gagal", detail: error.message });
   }
-  const row = (data as { id: number; baru: boolean }[] | null)?.[0];
+  const row = data?.[0];
   const baru = row ? row.baru : true;
 
   let emailed = false;
@@ -87,7 +88,7 @@ export async function raiseAlert(
   return { baru, emailed };
 }
 
-export async function resolveAlert(admin: SupabaseClient, jenis: AlertJenis): Promise<number> {
+export async function resolveAlert(admin: SupabaseClient<Database>, jenis: AlertJenis): Promise<number> {
   const { data, error } = await admin.rpc("resolve_ops_alert", { p_jenis: jenis });
   if (error) {
     logStructured("error", { jenis, judul: "resolve_ops_alert gagal", detail: error.message });
@@ -149,7 +150,7 @@ export function cronIsStale(lastOk: string | null, now: Date = new Date()): bool
 }
 
 // Memeriksa statistik webhook lalu membuka atau menutup alert "webhook".
-export async function checkWebhookHealth(admin: SupabaseClient, notifier: Notifier | null, now: Date = new Date()) {
+export async function checkWebhookHealth(admin: SupabaseClient<Database>, notifier: Notifier | null, now: Date = new Date()) {
   const { data, error } = await admin.rpc("webhook_event_stats");
   if (error) throw new Error(`webhook_event_stats: ${error.message}`);
   const health = evaluateWebhookHealth((data ?? []) as WebhookStatRow[], now);

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database";
 
 // Sinkronisasi spend harian per iklan dari Meta Marketing API ke
 // ad_insights_daily. Butuh client dengan secret key dan token system user
@@ -92,7 +93,7 @@ export async function fetchInsights(
 export type AdAccountRow = { id: string; workspace_id: string; meta_ad_account_id: string };
 
 export async function syncAdAccount(
-  admin: SupabaseClient,
+  admin: SupabaseClient<Database>,
   account: AdAccountRow,
   token: string,
   options: { graphVersion: string; now?: Date; fetchFn?: FetchLike },
@@ -128,11 +129,12 @@ export async function syncAdAccount(
       .select("id, meta_ad_id");
     if (adError) throw new Error(`simpan ads: ${adError.message}`);
 
-    const idByMeta = new Map((adRows ?? []).map((a) => [a.meta_ad_id as string, a.id as string]));
+    const idByMeta = new Map((adRows ?? []).map((a) => [a.meta_ad_id, a.id]));
     if (insights.length) {
       const { error } = await admin.from("ad_insights_daily").upsert(
         insights.map((i) => ({
-          ad_id: idByMeta.get(i.metaAdId),
+          // Semua iklan di insights baru saja di-upsert di atas.
+          ad_id: idByMeta.get(i.metaAdId)!,
           workspace_id: account.workspace_id,
           tanggal: i.tanggal,
           spend: i.spend,
@@ -162,7 +164,7 @@ export async function syncAdAccount(
   }
 }
 
-export async function syncAllAdAccounts(admin: SupabaseClient, token: string, options: { graphVersion: string }) {
+export async function syncAllAdAccounts(admin: SupabaseClient<Database>, token: string, options: { graphVersion: string }) {
   const { data: accounts, error } = await admin
     .from("ad_accounts")
     .select("id, workspace_id, meta_ad_account_id")
