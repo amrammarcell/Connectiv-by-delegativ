@@ -164,12 +164,19 @@ export async function syncAdAccount(
   }
 }
 
-export async function syncAllAdAccounts(admin: SupabaseClient<Database>, token: string, options: { graphVersion: string }) {
-  const { data: accounts, error } = await admin
+// Hanya akun aktif yang disinkron cron harian. Akun yang dinonaktifkan atau
+// dihapus Super Admin tidak ikut, jadi tidak lagi memicu alert "sync_iklan".
+export async function listActiveAdAccounts(admin: SupabaseClient<Database>): Promise<AdAccountRow[]> {
+  const { data, error } = await admin
     .from("ad_accounts")
     .select("id, workspace_id, meta_ad_account_id")
     .eq("aktif", true);
   if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function syncAllAdAccounts(admin: SupabaseClient<Database>, token: string, options: { graphVersion: string }) {
+  const accounts = await listActiveAdAccounts(admin);
 
   const results: { account: string; rows?: number; error?: string }[] = [];
   for (const account of accounts ?? []) {

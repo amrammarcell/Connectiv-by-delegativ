@@ -149,6 +149,25 @@ export function cronIsStale(lastOk: string | null, now: Date = new Date()): bool
   return now.getTime() - new Date(lastOk).getTime() > CRON_STALE_HOURS * 60 * 60 * 1000;
 }
 
+// Setelah Super Admin menonaktifkan atau menghapus akun iklan, alert
+// "sync_iklan" boleh langsung ditutup jika tidak ada lagi akun aktif yang sync
+// terakhirnya gagal (akun nonaktif diabaikan). Tanpa ini alert baru tertutup
+// pada cron berikutnya.
+export function adAccountsHealthy(accounts: { aktif: boolean; status_sync: string }[]): boolean {
+  return !accounts.some((a) => a.aktif && a.status_sync === "gagal");
+}
+
+export async function resolveAdSyncAlertIfHealthy(admin: SupabaseClient<Database>): Promise<boolean> {
+  const { data, error } = await admin.from("ad_accounts").select("aktif, status_sync").eq("aktif", true);
+  if (error) {
+    logStructured("error", { jenis: "sync_iklan", judul: "cek akun iklan gagal", detail: error.message });
+    return false;
+  }
+  if (!adAccountsHealthy(data ?? [])) return false;
+  await resolveAlert(admin, "sync_iklan");
+  return true;
+}
+
 // Memeriksa statistik webhook lalu membuka atau menutup alert "webhook".
 export async function checkWebhookHealth(admin: SupabaseClient<Database>, notifier: Notifier | null, now: Date = new Date()) {
   const { data, error } = await admin.rpc("webhook_event_stats");

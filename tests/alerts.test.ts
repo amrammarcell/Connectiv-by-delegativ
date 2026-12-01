@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import {
+  adAccountsHealthy,
   cronIsStale,
   emailNotifier,
   evaluateAdSync,
@@ -46,6 +47,15 @@ describe("evaluateAdSync", () => {
       ok: false,
       detail: "act_2: token kedaluwarsa",
     });
+  });
+});
+
+describe("adAccountsHealthy", () => {
+  it("mengabaikan akun nonaktif yang sync terakhirnya gagal", () => {
+    expect(adAccountsHealthy([])).toBe(true);
+    expect(adAccountsHealthy([{ aktif: false, status_sync: "gagal" }, { aktif: true, status_sync: "ok" }])).toBe(true);
+    expect(adAccountsHealthy([{ aktif: true, status_sync: "belum" }])).toBe(true);
+    expect(adAccountsHealthy([{ aktif: true, status_sync: "gagal" }])).toBe(false);
   });
 });
 

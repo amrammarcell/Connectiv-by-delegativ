@@ -5,14 +5,17 @@ import type { FormState } from "@/app/actions/auth";
 import { FormMessage } from "@/components/form-message";
 import { NativeSelect } from "@/components/native-select";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { addAdAccount, syncAdAccountNow } from "./actions";
+import { cn } from "@/lib/utils";
+import { addAdAccount, deleteAdAccount, setAdAccountActive, syncAdAccountNow } from "./actions";
 
 export type AdAccountItem = {
   id: string;
   meta_ad_account_id: string;
   nama: string | null;
+  aktif: boolean;
   status_sync: "belum" | "ok" | "gagal";
   terakhir_sync_pada: string | null;
   error_terakhir: string | null;
@@ -57,14 +60,29 @@ const STATUS_LABEL = { belum: "Belum sync", ok: "OK", gagal: "Gagal" } as const;
 
 export function AdAccountRow({ account }: { account: AdAccountItem }) {
   const [pending, startTransition] = useTransition();
+  const [busy, setBusy] = useState<"sync" | "toggle" | "delete" | null>(null);
   const [state, setState] = useState<FormState>({});
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const label = account.nama ?? account.meta_ad_account_id;
+
+  function run(kind: "sync" | "toggle" | "delete", action: () => Promise<FormState>) {
+    setBusy(kind);
+    startTransition(async () => {
+      const result = await action();
+      setState(result);
+      setBusy(null);
+      if (kind === "delete" && !result.error) setConfirmDelete(false);
+    });
+  }
+
   return (
     <li className="flex flex-col gap-1.5 border-t px-5 py-3.5 first:border-t-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col">
-          <span className="font-semibold">{account.nama ?? account.meta_ad_account_id}</span>
+        <div className={cn("flex flex-col", !account.aktif && "opacity-60")}>
+          <span className="font-semibold">{label}</span>
           <span className="text-xs text-muted-foreground">
-            {account.meta_ad_account_id} · {account.workspace} · {STATUS_LABEL[account.status_sync]}
+            {account.meta_ad_account_id} · {account.workspace} ·{" "}
+            {account.aktif ? STATUS_LABEL[account.status_sync] : "Nonaktif — tidak disinkron"}
             {account.terakhir_sync_pada
               ? ` · terakhir ${new Date(account.terakhir_sync_pada).toLocaleString("id-ID", {
                   dateStyle: "medium",
@@ -74,19 +92,69 @@ export function AdAccountRow({ account }: { account: AdAccountItem }) {
               : ""}
           </span>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          onClick={() => startTransition(async () => setState(await syncAdAccountNow(account.id)))}
-        >
-          {pending ? "Menyinkronkan…" : "Sync sekarang"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {account.aktif && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => run("sync", () => syncAdAccountNow(account.id))}
+            >
+              {busy === "sync" ? "Menyinkronkan…" : "Sync sekarang"}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() => run("toggle", () => setAdAccountActive(account.id, !account.aktif))}
+          >
+            {busy === "toggle" ? "Menyimpan…" : account.aktif ? "Nonaktifkan" : "Aktifkan lagi"}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={pending}
+            onClick={() => {
+              setState({});
+              setConfirmDelete(true);
+            }}
+          >
+            Hapus
+          </Button>
+        </div>
       </div>
-      {account.status_sync === "gagal" && account.error_terakhir && !state.success && (
+      {account.aktif && account.status_sync === "gagal" && account.error_terakhir && !state.success && (
         <p className="text-xs break-all text-destructive">{account.error_terakhir}</p>
       )}
-      <FormMessage state={state} />
+      {!confirmDelete && <FormMessage state={state} />}
+
+      <Dialog open={confirmDelete} onOpenChange={(open) => !pending && setConfirmDelete(open)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold">Hapus ad account?</DialogTitle>
+            <DialogDescription>
+              {label} ({account.meta_ad_account_id}) di workspace {account.workspace} akan dilepas dan tidak disinkron
+              lagi. Data iklan dan spend yang sudah tersinkron tetap ada di dashboard, tetapi riwayat sync akun ini ikut
+              terhapus. Jika hanya ingin menghentikan sync sementara, pilih Nonaktifkan.
+            </DialogDescription>
+          </DialogHeader>
+          {state.error && <FormMessage state={state} />}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmDelete(false)}>
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={pending}
+              onClick={() => run("delete", () => deleteAdAccount(account.id))}
+            >
+              {busy === "delete" ? "Menghapus…" : "Hapus ad account"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </li>
   );
 }

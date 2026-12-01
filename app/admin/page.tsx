@@ -95,7 +95,7 @@ async function AdminContent() {
 
   const { data: adAccounts } = await supabase
     .from("ad_accounts")
-    .select("id, meta_ad_account_id, nama, status_sync, terakhir_sync_pada, error_terakhir, workspaces(nama)")
+    .select("id, meta_ad_account_id, nama, aktif, status_sync, terakhir_sync_pada, error_terakhir, workspaces(nama)")
     .order("dibuat_pada", { ascending: false })
     .overrideTypes<Pick<AdAccountItem, "status_sync">[]>();
 
