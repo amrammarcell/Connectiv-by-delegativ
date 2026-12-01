@@ -7,7 +7,7 @@ import { createTestContext, supabaseEnabled, type TestUser } from "../helpers/su
 // lewat secret key. Butuh migrasi 20261128100000_message_media.
 
 describe.skipIf(!supabaseEnabled)("RLS: media Storage", { timeout: 60_000 }, () => {
-  const ctx = createTestContext("rls-media");
+  const ctx = supabaseEnabled ? createTestContext("rls-media") : (null as never);
   const paths: string[] = [];
   let wsA: string;
   let wsB: string;
