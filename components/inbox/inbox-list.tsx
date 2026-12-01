@@ -26,6 +26,7 @@ import { createClient } from "@/lib/supabase/client";
 import { subscribeWithAuth } from "@/lib/supabase/realtime";
 import { cn } from "@/lib/utils";
 import { NotificationToggle, showChatNotification } from "./notifications";
+import { CustomerBadge } from "@/components/deals/customer-badge";
 import { ResponseBadge, SourceBadge } from "./response-badge";
 import { INBOX_PAGE_SIZE, type InboxContact, type Lookup } from "./types";
 
@@ -522,6 +523,7 @@ export function InboxList({
                     <span className="flex flex-wrap items-center gap-1.5" suppressHydrationWarning>
                       <ResponseBadge status={responseStatus(c, now, thresholds)} />
                       <SourceBadge sumber={c.sumber} label={adLabel(c.ad_id, c.referral_headline, adNames)} />
+                      <CustomerBadge jumlah={c.jumlah_closing} total={c.total_closing} />
                     </span>
                   </span>
                 </Link>

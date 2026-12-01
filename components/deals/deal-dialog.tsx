@@ -13,6 +13,7 @@ export function DealDialog({
   contactId,
   contactName,
   kind,
+  repeat = false,
   onOpenChange,
   onDone,
 }: {
@@ -21,6 +22,8 @@ export function DealDialog({
   contactName: string;
   // null = dialog tertutup.
   kind: DealStatus | null;
+  // Kontak sudah punya closing yang tidak dibatalkan: closing ini order ulang.
+  repeat?: boolean;
   onOpenChange: (open: boolean) => void;
   onDone?: (message: string) => void;
 }) {
@@ -62,7 +65,7 @@ export function DealDialog({
           : { status: "lost", alasan: alasan!, catatan: catatan || undefined },
       );
       if (result.error) return setError(result.error);
-      onDone?.(kind === "closing" ? `${contactName} ditandai Closing · ${formatRupiah(amount!)}` : `${contactName} ditandai Lost · ${ALASAN_LABEL[alasan!]}`);
+      onDone?.(kind === "closing" ? `${contactName} ditandai ${repeat ? "Order ulang" : "Closing"} · ${formatRupiah(amount!)}` : `${contactName} ditandai Lost · ${ALASAN_LABEL[alasan!]}`);
       reset();
       onOpenChange(false);
     });
@@ -78,7 +81,7 @@ export function DealDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-lg font-bold">{kind === "lost" ? "Tandai Lost" : "Tandai Closing"}</DialogTitle>
+          <DialogTitle className="text-lg font-bold">{kind === "lost" ? "Tandai Lost" : repeat ? "Order ulang" : "Tandai Closing"}</DialogTitle>
           <DialogDescription>{contactName}</DialogDescription>
         </DialogHeader>
 
@@ -171,7 +174,7 @@ export function DealDialog({
             disabled={pending || !ready}
             className={kind === "lost" ? "bg-destructive text-white hover:bg-destructive/90" : undefined}
           >
-            {pending ? "Menyimpan…" : kind === "lost" ? "Simpan sebagai Lost" : "Simpan Closing"}
+            {pending ? "Menyimpan…" : kind === "lost" ? "Simpan sebagai Lost" : repeat ? "Simpan order ulang" : "Simpan Closing"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -184,11 +187,13 @@ export function DealButtons({
   slug,
   contactId,
   contactName,
+  repeat = false,
   className,
 }: {
   slug: string;
   contactId: string;
   contactName: string;
+  repeat?: boolean;
   className?: string;
 }) {
   const [kind, setKind] = useState<DealStatus | null>(null);
@@ -196,7 +201,7 @@ export function DealButtons({
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       <Button type="button" className="h-9" onClick={() => setKind("closing")}>
-        Tandai Closing
+        {repeat ? "Order ulang" : "Tandai Closing"}
       </Button>
       <Button type="button" variant="outline" className="h-9 text-destructive" onClick={() => setKind("lost")}>
         Tandai Lost
@@ -211,6 +216,7 @@ export function DealButtons({
         contactId={contactId}
         contactName={contactName}
         kind={kind}
+        repeat={repeat}
         onOpenChange={(open) => !open && setKind(null)}
         onDone={setMessage}
       />

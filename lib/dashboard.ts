@@ -24,9 +24,12 @@ export type AdRow = {
   chat: number;
   closing: number;
   revenue: number;
+  // Revenue dari closing ke-2 dst. per kontak (dashboard_ads_v3).
+  revenue_ulang?: number;
 };
 
 export type AdMetrics = AdRow & {
+  revenue_ulang: number;
   biayaPerChat: number | null;
   biayaPerClosing: number | null;
   roas: number | null;
@@ -39,6 +42,7 @@ export function withMetrics(row: AdRow): AdMetrics {
     ...row,
     spend,
     revenue,
+    revenue_ulang: Number(row.revenue_ulang ?? 0),
     chat: Number(row.chat),
     closing: Number(row.closing),
     biayaPerChat: spend > 0 && row.chat > 0 ? spend / Number(row.chat) : null,
@@ -93,4 +97,51 @@ export function cheapChatInsight(rows: AdMetrics[]) {
   if (cheapest.closing === 0) return { ad: cheapest, kind: "tanpa-closing" as const };
   if (worstClosing && worstClosing.meta_ad_id === cheapest.meta_ad_id) return { ad: cheapest, kind: "closing-mahal" as const };
   return null;
+}
+
+// Revenue KPI: per tanggal order (default) atau per kohort lead (kontak yang
+// masuk di periode, perilaku lama).
+export type RevenueMode = "order" | "kohort";
+
+export function parseRevenueMode(value: string | string[] | undefined): RevenueMode {
+  return value === "kohort" ? "kohort" : "order";
+}
+
+export type OrderRow = {
+  order_baru: number;
+  order_ulang: number;
+  revenue_baru: number;
+  revenue_ulang: number;
+  order_iklan: number;
+  revenue_iklan: number;
+};
+
+export type OrderSummary = {
+  order: number;
+  orderBaru: number;
+  orderUlang: number;
+  revenue: number;
+  revenueBaru: number;
+  revenueUlang: number;
+  orderIklan: number;
+  revenueIklan: number;
+};
+
+// Baris dashboard_orders (bigint/numeric bisa datang sebagai string).
+export function summarizeOrders(row: Partial<OrderRow> | null | undefined): OrderSummary {
+  const n = (v: unknown) => Number(v ?? 0) || 0;
+  const orderBaru = n(row?.order_baru);
+  const orderUlang = n(row?.order_ulang);
+  const revenueBaru = n(row?.revenue_baru);
+  const revenueUlang = n(row?.revenue_ulang);
+  return {
+    order: orderBaru + orderUlang,
+    orderBaru,
+    orderUlang,
+    revenue: revenueBaru + revenueUlang,
+    revenueBaru,
+    revenueUlang,
+    orderIklan: n(row?.order_iklan),
+    revenueIklan: n(row?.revenue_iklan),
+  };
 }
