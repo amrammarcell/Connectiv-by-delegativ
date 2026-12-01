@@ -145,7 +145,8 @@ erDiagram
 | `messages` | id, workspace_id, contact_id, wa_number_id, wa_message_id (**unik**), arah (`masuk`/`keluar`), tipe, isi, ➕media_path, ➕media_mime, ➕dari_history, dikirim_pada | `media_path` = path di Storage, bukan URL Meta |
 | `stages` | id, workspace_id, nama, urutan, tipe (`normal`/`closing`/`lost`) | dibuat otomatis saat workspace dibuat |
 | `stage_history` | id, contact_id, dari_stage, ke_stage, oleh_user, pada | ditulis oleh trigger saat `stage_id` berubah |
-| `deals` | id, contact_id, ➕workspace_id, status, nilai, alasan_lost, catatan, ➕oleh_user, pada | `alasan_lost` = enum tetap |
+| `deals` | id, contact_id, ➕workspace_id, status, nilai, alasan_lost, catatan, ➕oleh_user, pada, ➕dibatalkan_pada, ➕dibatalkan_oleh, ➕alasan_batal, ➕dikoreksi_pada | `alasan_lost` = enum tetap. User tidak bisa update/delete langsung: koreksi lewat `correct_deal` (Owner/Supervisor/Super Admin kapan saja; CS pencatat dalam 24 jam selama kontak masih miliknya; status tetap), pembatalan lewat `cancel_deal` (Owner/Supervisor/Super Admin; deal terbaru → kontak kembali ke stage sebelumnya). Deal dibatalkan tidak dihitung di mana pun |
+| ➕`deal_revisions` | id, deal_id, workspace_id, oleh_user, pada, nilai/alasan_lost/catatan lama & baru, alasan_koreksi | ditulis hanya oleh `correct_deal`; terbaca sesuai visibilitas deal |
 | ➕`contact_notes` | id, contact_id, workspace_id, isi, oleh_user, pada | catatan internal (F5) |
 | `ad_accounts` | id, workspace_id, meta_ad_account_id, status_sync, ➕terakhir_sync_pada, ➕error_terakhir | |
 | `ads` | id, workspace_id, meta_ad_id (**unik per workspace**), nama_iklan, nama_adset, nama_campaign, ➕status | dibuat juga saat referral muncul sebelum sync |
@@ -155,6 +156,8 @@ erDiagram
 | ➕`admin_access_log` | id, user_id, user_email, workspace_id, workspace_slug, path, aksi (lihat/aksi), pada | log akses Super Admin (PRD §6), ditulis `log_admin_access` (service role) dari `requireWorkspace` |
 | ➕`page_visits` | id, workspace_id, user_id, halaman, pada | kunjungan dashboard untuk metrik pilot, dedupe 30 menit (`log_page_visit`) |
 | ➕`ops_alerts` | id, jenis, judul, detail, jumlah, pertama_pada, terakhir_pada, selesai_pada, email_terkirim | alert cron/webhook/sync iklan, satu terbuka per jenis (`raise_ops_alert`, `resolve_ops_alert`) |
+
+**Repeat order:** `contacts.jumlah_closing` / `total_closing` (trigger `deals_sync_contact_closing`) = closing yang tidak dibatalkan, untuk badge "Pelanggan lama". Baru vs ulang tidak disimpan: closing pertama yang tidak dibatalkan per kontak (urut `pada`, `id`) = baru, sesudahnya = ulang (`orderKinds` di `lib/deals.ts`, sama dengan SQL).
 
 **Keputusan model yang perlu dikonfirmasi:** pipeline berbasis **kontak** (satu kontak = satu kartu). Kontak yang sudah Closing/Lost lalu chat lagi akan **dibuka ulang ke stage "Baru"**, sementara riwayatnya tetap di `deals` dan `stage_history`. Kalau klien pilot banyak repeat order, kita pertimbangkan pipeline berbasis deal sebelum Sprint 4.
 
@@ -286,7 +289,9 @@ Dibuat sebagai fungsi SQL (`rpc`) dengan parameter `ws, dari, sampai, wa_number_
 | Fungsi | Isi |
 |---|---|
 | `dashboard_ads` | per iklan: spend, chat (kontak dengan `ad_id` itu yang dibuat di rentang), closing, revenue, biaya/chat, **biaya/closing**, ROAS. Baris "Organik / Tidak diketahui" untuk kontak tanpa `ad_id` |
-| `dashboard_funnel` | jumlah kontak yang pernah mencapai setiap stage (dari `stage_history`), dan persentase lanjut |
+| `dashboard_ads_v3` | `dashboard_ads_v2` + `revenue_ulang` (closing ke-2 dst. per kontak) |
+| `dashboard_orders` | order & revenue per **tanggal order** (`deals.pada`), dipecah baru vs ulang; default KPI revenue di dashboard (toggle "Per kohort lead" = perilaku lama) |
+| `dashboard_funnel` | jumlah kontak yang pernah mencapai setiap stage normal (dari `stage_history`); Closing = punya deal closing yang tidak dibatalkan |
 | `dashboard_lost_reasons` | distribusi `alasan_lost` |
 | `dashboard_response_time` | median & P90 waktu dari pesan masuk pertama yang belum dibalas sampai balasan keluar berikutnya, hanya pesan non-history. Per hari dan per CS yang di-assign |
 

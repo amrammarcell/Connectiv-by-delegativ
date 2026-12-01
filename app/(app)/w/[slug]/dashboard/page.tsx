@@ -9,7 +9,16 @@ import { DashboardSkeleton } from "@/components/states";
 import { PageHeader } from "@/components/page-header";
 import { logPageVisit } from "@/lib/activity";
 import { requireWorkspace } from "@/lib/auth";
-import { cheapChatInsight, dateRange, parseRange, RANGES, summarize, withMetrics } from "@/lib/dashboard";
+import {
+  cheapChatInsight,
+  dateRange,
+  parseRange,
+  parseRevenueMode,
+  RANGES,
+  summarize,
+  summarizeOrders,
+  withMetrics,
+} from "@/lib/dashboard";
 import { ALASAN_LABEL, formatRupiah } from "@/lib/deals";
 import { formatDuration } from "@/lib/response-time";
 import { createClient } from "@/lib/supabase/server";
@@ -57,6 +66,7 @@ async function DashboardContent({
   logPageVisit(access.user.id, access.workspace.id, "dashboard");
 
   const range = parseRange(query.rentang);
+  const revenueMode = parseRevenueMode(query.revenue);
   const { dari, sampai } = dateRange(range);
   const ws = access.workspace.id;
   const members = await getMembers(slug);
@@ -64,18 +74,20 @@ async function DashboardContent({
   const cs = typeof query.cs === "string" && members.some((m) => m.id === query.cs) ? query.cs : "";
   const filter = { ws, dari, sampai, p_wa_number: nomor || null, p_cs: cs || null };
   const supabase = await createClient();
-  const [ads, funnel, lost, response, accounts] = await Promise.all([
-    supabase.rpc("dashboard_ads_v2", filter),
+  const [ads, orders, funnel, lost, response, accounts] = await Promise.all([
+    supabase.rpc("dashboard_ads_v3", filter),
+    supabase.rpc("dashboard_orders", filter),
     supabase.rpc("dashboard_funnel_v2", filter),
     supabase.rpc("dashboard_lost_reasons_v2", filter),
     supabase.rpc("dashboard_response_v2", filter),
     supabase.from("ad_accounts").select("status_sync, terakhir_sync_pada").eq("workspace_id", ws),
   ]);
-  for (const r of [ads, funnel, lost, response]) if (r.error) throw new Error(`dashboard: ${r.error.message}`);
-  const linkQuery = (rentang: string) => {
+  for (const r of [ads, orders, funnel, lost, response]) if (r.error) throw new Error(`dashboard: ${r.error.message}`);
+  const linkQuery = (rentang: string, mode = revenueMode) => {
     const params = new URLSearchParams({ rentang });
     if (nomor) params.set("nomor", nomor);
     if (cs) params.set("cs", cs);
+    if (mode === "kohort") params.set("revenue", "kohort");
     return `/w/${slug}/dashboard?${params}`;
   };
   const filtered = Boolean(nomor || cs);
@@ -86,6 +98,9 @@ async function DashboardContent({
   const rows = (ads.data ?? []).map(withMetrics);
   const s = summarize(rows);
   const insight = cheapChatInsight(rows);
+  const o = summarizeOrders(orders.data?.[0]);
+  const pct = (part: number, whole: number) =>
+    `${((part / whole) * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
   const funnelRows = funnelData;
   const lostRows = lostData;
   const lostTotal = lostRows.reduce((t, r) => t + Number(r.jumlah), 0);
@@ -101,17 +116,32 @@ async function DashboardContent({
   const tiles = [
     { label: "Spend iklan", value: s.spend ? compact(s.spend) : "—", sub: `${rows.filter((r) => r.meta_ad_id).length} iklan` },
     { label: "Chat masuk", value: s.chat.toLocaleString("id-ID"), sub: `${s.chatIklan} dari iklan · ${s.chatOrganik} organik` },
-    {
-      label: "Closing",
-      value: s.closing.toLocaleString("id-ID"),
-      sub: s.chat ? `${((s.closing / s.chat) * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari chat` : "—",
-    },
-    { label: "Revenue", value: s.revenue ? compact(s.revenue) : "—", sub: `${compact(s.revenueIklan)} dari iklan` },
+    ...(revenueMode === "order"
+      ? [
+          {
+            label: "Order",
+            value: o.order.toLocaleString("id-ID"),
+            sub: `${o.orderBaru.toLocaleString("id-ID")} baru · ${o.orderUlang.toLocaleString("id-ID")} repeat`,
+          },
+          {
+            label: "Revenue",
+            value: o.revenue ? compact(o.revenue) : "—",
+            sub: o.revenue ? `${compact(o.revenueBaru)} baru · ${compact(o.revenueUlang)} repeat` : "per tanggal order",
+          },
+        ]
+      : [
+          {
+            label: "Closing",
+            value: s.closing.toLocaleString("id-ID"),
+            sub: s.chat ? `${pct(s.closing, s.chat)} dari chat` : "—",
+          },
+          { label: "Revenue", value: s.revenue ? compact(s.revenue) : "—", sub: `${compact(s.revenueIklan)} dari iklan` },
+        ]),
     { label: "Biaya per closing", value: s.biayaPerClosing ? compact(s.biayaPerClosing) : "—", sub: "khusus closing dari iklan", highlight: true },
     {
       label: "ROAS",
       value: s.roas !== null ? `${s.roas.toLocaleString("id-ID", { maximumFractionDigits: 1 })}x` : "—",
-      sub: "revenue iklan ÷ spend",
+      sub: revenueMode === "order" ? "revenue iklan (kohort lead) ÷ spend" : "revenue iklan ÷ spend",
     },
   ];
 
@@ -136,6 +166,7 @@ async function DashboardContent({
         </nav>
         <FilterForm key={`${nomor}-${cs}`} action={`/w/${slug}/dashboard`} className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           <input type="hidden" name="rentang" value={range} />
+          {revenueMode === "kohort" && <input type="hidden" name="revenue" value="kohort" />}
           {Object.keys(numbers).length > 1 && (
             <select name="nomor" aria-label="Filter nomor WhatsApp" defaultValue={nomor} className="h-9 min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm">
               <option value="">Semua nomor WA</option>
@@ -166,6 +197,26 @@ async function DashboardContent({
       </div>
 
       <div className="-mt-2 flex flex-wrap items-center justify-between gap-2">
+        <nav aria-label="Dasar perhitungan revenue" className="order-last flex rounded-full border bg-card p-0.5 sm:order-none">
+          {(
+            [
+              ["order", "Per tanggal order"],
+              ["kohort", "Per kohort lead"],
+            ] as const
+          ).map(([mode, label]) => (
+            <Link
+              key={mode}
+              href={linkQuery(range, mode)}
+              aria-current={revenueMode === mode ? "page" : undefined}
+              className={cn(
+                "inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold",
+                revenueMode === mode ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-muted",
+              )}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
         <p className="text-[13px] text-muted-foreground">
           {dari} s/d {sampai} ·{" "}
           {lastSync

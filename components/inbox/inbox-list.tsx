@@ -30,6 +30,7 @@ import { ALL_NUMBERS, initialNumberTab, numberTabStorageKey, type NumberCounts, 
 import { NumberBadge } from "./number-badge";
 import { NumberTabs } from "./number-tabs";
 import { NotificationToggle, showChatNotification } from "./notifications";
+import { CustomerBadge } from "@/components/deals/customer-badge";
 import { ResponseBadge, SourceBadge } from "./response-badge";
 import { INBOX_PAGE_SIZE, type InboxContact, type Lookup } from "./types";
 
@@ -575,6 +576,7 @@ export function InboxList({
                     <span className="flex flex-wrap items-center gap-1.5" suppressHydrationWarning>
                       <ResponseBadge status={responseStatus(c, now, thresholds)} />
                       <SourceBadge sumber={c.sumber} label={adLabel(c.ad_id, c.referral_headline, adNames)} />
+                      <CustomerBadge jumlah={c.jumlah_closing} total={c.total_closing} />
                       {multiNumber && c.wa_number_id_terakhir && numberById[c.wa_number_id_terakhir] && (
                         <NumberBadge number={numberById[c.wa_number_id_terakhir]!} />
                       )}

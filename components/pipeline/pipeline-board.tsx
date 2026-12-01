@@ -16,6 +16,7 @@ import {
 } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
 import { moveContactStage } from "@/app/actions/contacts";
+import { CustomerBadge } from "@/components/deals/customer-badge";
 import { DealDialog } from "@/components/deals/deal-dialog";
 import { NumberBadge } from "@/components/inbox/number-badge";
 import { ResponseBadge, SourceBadge } from "@/components/inbox/response-badge";
@@ -97,6 +98,15 @@ export function PipelineBoard({
             "postgres_changes",
             { event: "INSERT", schema: "public", table: "deals", filter: `workspace_id=eq.${workspaceId}` },
             (payload) => setDeals((current) => [...current, payload.new as Deal]),
+          )
+          // Koreksi dan pembatalan deal.
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "deals", filter: `workspace_id=eq.${workspaceId}` },
+            (payload) => {
+              const row = payload.new as Deal;
+              setDeals((current) => current.map((d) => (d.id === row.id ? row : d)));
+            },
           ),
       ),
     [workspaceId],
@@ -243,6 +253,7 @@ export function PipelineBoard({
         contactId={dealTarget?.contact.id ?? ""}
         contactName={dealTarget ? (dealTarget.contact.nama ?? formatPhone(dealTarget.contact.nomor_hp)) : ""}
         kind={dealTarget?.kind ?? null}
+        repeat={(dealTarget?.contact.jumlah_closing ?? 0) > 0}
         onOpenChange={(open) => !open && setDealTarget(null)}
         onDone={(text) => setMessage({ tone: "ok", text })}
       />
@@ -348,6 +359,7 @@ function ContactCard({
         </span>
       </div>
       <SourceBadge sumber={contact.sumber} label={adName} />
+      <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} />
       {number && <NumberBadge number={number} className="w-fit" />}
       {status?.waiting && (
         <span suppressHydrationWarning>
@@ -376,7 +388,7 @@ function ContactCard({
             onClick={() => onDeal("closing")}
             className="min-h-9 flex-auto rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
           >
-            Closing
+            {contact.jumlah_closing > 0 ? "Order ulang" : "Closing"}
           </button>
           <button
             type="button"

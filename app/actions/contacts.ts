@@ -177,3 +177,74 @@ export async function closeContact(slug: string, contactId: string, input: DealI
   refresh();
   return {};
 }
+
+// Koreksi deal: status tidak berubah. Hak akses (Owner/Supervisor/Super Admin,
+// atau CS pencatat dalam 24 jam) diperiksa di correct_deal.
+const correctionSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("closing"),
+    nilai: z.number().int().positive("Nilai transaksi wajib diisi.").max(1_000_000_000_000),
+    catatan: z.string().trim().max(500).optional(),
+    alasanKoreksi: z.string().trim().min(1, "Alasan koreksi wajib diisi.").max(500, "Alasan koreksi maksimal 500 karakter."),
+  }),
+  z.object({
+    status: z.literal("lost"),
+    alasan: z.enum(ALASAN_LOST, { error: "Pilih salah satu alasan." }),
+    catatan: z.string().trim().max(500).optional(),
+    alasanKoreksi: z.string().trim().min(1, "Alasan koreksi wajib diisi.").max(500, "Alasan koreksi maksimal 500 karakter."),
+  }),
+]);
+
+export type DealCorrectionInput = z.input<typeof correctionSchema>;
+
+export async function correctDeal(slug: string, dealId: string, input: DealCorrectionInput): Promise<ActionResult> {
+  if (!uuid.safeParse(dealId).success) return { error: "Data tidak valid." };
+  const parsed = correctionSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Data tidak valid." };
+  const c = parsed.data;
+  if (c.status === "lost" && c.alasan === "lainnya" && !c.catatan) {
+    return { error: 'Catatan wajib diisi untuk alasan "Lainnya".' };
+  }
+
+  await requireWorkspace(slug);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("correct_deal", {
+    p_deal: dealId,
+    p_nilai: c.status === "closing" ? c.nilai : null,
+    p_alasan_lost: c.status === "lost" ? c.alasan : null,
+    p_catatan: c.catatan ?? null,
+    p_alasan_koreksi: c.alasanKoreksi,
+  });
+  if (error) return { error: dealRpcError(error, "Gagal menyimpan koreksi.") };
+
+  refresh();
+  return {};
+}
+
+const cancelSchema = z
+  .string()
+  .trim()
+  .min(1, "Alasan pembatalan wajib diisi.")
+  .max(500, "Alasan pembatalan maksimal 500 karakter.");
+
+export async function cancelDeal(slug: string, dealId: string, alasan: string): Promise<ActionResult> {
+  if (!uuid.safeParse(dealId).success) return { error: "Data tidak valid." };
+  const parsed = cancelSchema.safeParse(alasan);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const access = await requireWorkspace(slug);
+  if (!(access.canManage || access.peran === "supervisor")) return { error: "Hanya Owner atau Supervisor yang bisa membatalkan deal." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_deal", { p_deal: dealId, p_alasan: parsed.data });
+  if (error) return { error: dealRpcError(error, "Gagal membatalkan deal.") };
+
+  refresh();
+  return {};
+}
+
+// Pesan dari fungsi SQL (raise exception) sudah berbahasa Indonesia; hanya
+// pesan untuk pelanggaran aturan (42501, 22023) yang diteruskan ke user.
+function dealRpcError(error: { code?: string; message: string }, fallback: string): string {
+  if (error.code === "42501" || error.code === "22023") return `${error.message}.`;
+  return fallback;
+}

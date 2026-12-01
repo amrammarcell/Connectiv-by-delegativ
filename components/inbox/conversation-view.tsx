@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { subscribeWithAuth } from "@/lib/supabase/realtime";
 import { cn } from "@/lib/utils";
 import { AssignSelect, StageSelect } from "@/components/contacts/contact-controls";
+import { CustomerBadge } from "@/components/deals/customer-badge";
 import { DealButtons } from "@/components/deals/deal-dialog";
 import type { Member, Stage } from "@/lib/workspace-data";
 import { numberChangeIndexes, numbersOwnedByOthers, type WaNumberInfo } from "@/lib/wa-numbers";
@@ -219,6 +220,7 @@ export function ConversationView({
                 </>
               )}
             </span>
+            <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} className="mt-0.5" />
           </div>
         </div>
         {/* HP: kontrol dalam satu baris yang bisa digeser. */}
@@ -239,7 +241,7 @@ export function ConversationView({
             Detail & catatan
           </Link>
           {stages.find((s) => s.id === contact.stage_id)?.tipe === "normal" && (
-            <DealButtons slug={slug} contactId={contact.id} contactName={name} />
+            <DealButtons slug={slug} contactId={contact.id} contactName={name} repeat={contact.jumlah_closing > 0} />
           )}
         </div>
         {otherOwners.length > 0 && (
