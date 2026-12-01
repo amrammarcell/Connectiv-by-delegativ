@@ -25,7 +25,7 @@ const LIFE = { stale: 60, revalidate: 300, expire: 3600 };
 
 export type CachedStage = { id: string; nama: string; urutan: number; tipe: "normal" | "closing" | "lost" };
 export type CachedMember = { id: string; nama: string; peran: Peran };
-export type CachedNumber = { id: string; label: string };
+export type CachedNumber = { id: string; label: string; cs_pemilik: string | null; tersambung_pada: string };
 
 export async function cachedStages(workspaceId: string): Promise<CachedStage[]> {
   "use cache";
@@ -61,7 +61,7 @@ export async function cachedWaNumbers(workspaceId: string): Promise<CachedNumber
   cacheTag(workspaceTags.numbers(workspaceId));
   const { data, error } = await createAdminClient()
     .from("wa_numbers")
-    .select("id, label")
+    .select("id, label, cs_pemilik, tersambung_pada")
     .eq("workspace_id", workspaceId);
   if (error) throw new Error(`Gagal memuat nomor WA: ${error.message}`);
   return data;

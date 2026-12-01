@@ -25,15 +25,17 @@ async function Conversation({ params }: { params: Promise<{ slug: string; contac
   if (!/^[0-9a-f-]{36}$/i.test(contactId)) notFound();
   const access = await requireWorkspace(slug);
   const supabase = await createClient();
+  const canAssign = access.canManage || access.peran === "supervisor";
 
   // Semua query paralel setelah akses terbukti. RLS: kontak milik CS lain atau
   // workspace lain tidak terbaca → 404, dan pesannya juga tidak terbaca.
   const [
-    { numbers, thresholds, adNames },
+    { numberList, thresholds, adNames },
     stages,
     members,
     { data: contact, error },
     { data: latest, error: messagesError },
+    usedNumbers,
   ] = await Promise.all([
     getInboxLookups(slug),
     getStages(slug),
@@ -57,6 +59,11 @@ async function Conversation({ params }: { params: Promise<{ slug: string; contac
       .limit(MESSAGE_PAGE_SIZE + 1)
       // media_status: kolom text dengan check constraint (generator tidak tahu nilainya).
       .overrideTypes<Pick<InboxMessage, "media_status">[]>(),
+    // Nomor yang pernah dipakai kontak ini, untuk peringatan "pelanggan sama,
+    // nomor berbeda" (hanya Owner/Supervisor, hanya jika ada >1 nomor).
+    canAssign
+      ? supabase.rpc("contact_wa_numbers", { ws: access.workspace.id, p_contact: contactId })
+      : Promise.resolve({ data: [] as { wa_number_id: string }[] }),
   ]);
   if (error) throw new Error(`contacts: ${error.message}`);
   if (!contact) notFound();
@@ -73,8 +80,10 @@ async function Conversation({ params }: { params: Promise<{ slug: string; contac
       initialHasOlder={rows.length > MESSAGE_PAGE_SIZE}
       stages={stages}
       members={members}
-      canAssign={access.canManage || access.peran === "supervisor"}
-      numberLabel={contact.wa_number_id_terakhir ? (numbers[contact.wa_number_id_terakhir] ?? null) : null}
+      canAssign={canAssign}
+      numbers={numberList}
+      // Fungsi bisa belum ada (migrasi belum diterapkan): cukup kosong.
+      usedNumberIds={(usedNumbers.data ?? []).map((r) => r.wa_number_id)}
       adName={contact.sumber === "ctwa" ? adLabel(contact.ad_id, contact.referral_headline, adNames) : null}
       thresholds={thresholds}
     />

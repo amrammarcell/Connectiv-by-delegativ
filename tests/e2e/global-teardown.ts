@@ -1,12 +1,13 @@
-import { account, adminClient, deleteTestContacts, userIdByEmail, workspaceId } from "./env";
+import { account, adminClient, deleteTestContacts, deleteTestNumbers, userIdByEmail, workspaceId } from "./env";
 
 // Jaring pengaman setelah semua test:
-// - hapus kontak uji yang tersisa jika run terhenti di tengah;
+// - hapus kontak uji yang tersisa jika run terhenti di tengah, lalu nomor WA uji;
 // - hapus kunjungan halaman (metrik pilot) yang tercatat untuk akun QA selama
 //   run ini, supaya test tidak menggelembungkan metrik workspace demo.
 export default async function globalTeardown() {
   const admin = adminClient();
   await deleteTestContacts(admin);
+  await deleteTestNumbers(admin);
 
   const startedAt = process.env.E2E_STARTED_AT;
   if (!startedAt) return;

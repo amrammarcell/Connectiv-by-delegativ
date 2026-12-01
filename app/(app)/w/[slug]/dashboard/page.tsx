@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CalendarDays, Lightbulb } from "lucide-react";
 import { AdsTable } from "@/components/dashboard/ads-table";
+import { NumberComparisonTable } from "@/components/dashboard/number-comparison";
 import { FilterForm } from "@/components/filter-form";
 import { DashboardSkeleton } from "@/components/states";
 import { PageHeader } from "@/components/page-header";
@@ -22,7 +23,7 @@ import { ALASAN_LABEL, formatRupiah } from "@/lib/deals";
 import { formatDuration } from "@/lib/response-time";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { getMembers, getWaNumberLabels } from "@/lib/workspace-data";
+import { getMembers, getWaNumberLabels, getWaNumbers } from "@/lib/workspace-data";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -267,6 +268,8 @@ async function DashboardContent({
       )}
 
       <AdsTable rows={rows} />
+
+      <NumberComparisonTable ws={ws} dari={dari} sampai={sampai} numbers={await getWaNumbers(slug)} memberName={memberName} />
 
       <div className="grid gap-5 lg:grid-cols-3">
         <section aria-labelledby="h-funnel" className="flex flex-col gap-3.5 rounded-2xl border bg-card p-5">

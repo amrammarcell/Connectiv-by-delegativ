@@ -1155,6 +1155,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      contact_wa_numbers: {
+        Args: { p_contact: string; ws: string }
+        Returns: {
+          jumlah: number
+          terakhir: string
+          wa_number_id: string
+        }[]
+      }
       dashboard_ads: {
         Args: { dari: string; p_wa_number?: string; sampai: string; ws: string }
         Returns: {
@@ -1267,6 +1275,17 @@ export type Database = {
           revenue_ulang: number
         }[]
       }
+      dashboard_numbers: {
+        Args: { dari: string; sampai: string; ws: string }
+        Returns: {
+          chat: number
+          closing: number
+          median_menit: number
+          respon_total: number
+          revenue: number
+          wa_number_id: string
+        }[]
+      }
       dashboard_response: {
         Args: { dari: string; sampai: string; ws: string }
         Returns: {
@@ -1342,6 +1361,15 @@ export type Database = {
           total_closing: number
           wa_number_id_terakhir: string
           workspace_id: string
+        }[]
+      }
+      inbox_number_summary: {
+        Args: { ws: string }
+        Returns: {
+          belum_dibaca: number
+          menunggu: number
+          total: number
+          wa_number_id: string
         }[]
       }
       inbox_summary: {

@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSuperAdmin, requireWorkspace } from "@/lib/auth";
 import type { Database } from "@/lib/supabase/database";
 import { createClient } from "@/lib/supabase/server";
+import { withNumberColors, type WaNumberInfo } from "@/lib/wa-numbers";
 import {
   cachedMembers,
   cachedStages,
@@ -43,6 +44,12 @@ export const getWaNumberLabels = cache(async (slug: string): Promise<Record<stri
   const access = await requireWorkspace(slug);
   const numbers = await cachedWaNumbers(access.workspace.id);
   return Object.fromEntries(numbers.map((n) => [n.id, n.label]));
+});
+
+// Nomor WA berurutan dengan warna tetap dan CS pemilik (tampilan multi-nomor).
+export const getWaNumbers = cache(async (slug: string): Promise<WaNumberInfo[]> => {
+  const access = await requireWorkspace(slug);
+  return withNumberColors(await cachedWaNumbers(access.workspace.id));
 });
 
 // Cek keanggotaan sebelum menulis (assign, CS pemilik nomor). Sengaja tidak

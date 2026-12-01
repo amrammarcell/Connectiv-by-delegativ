@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Ban, History, Megaphone, Smartphone } from "lucide-react";
+import { ArrowLeft, Ban, History, Megaphone, Smartphone, Users } from "lucide-react";
 import { useNow } from "@/hooks/use-now";
 import { formatClock, formatDayLabel, formatPhone, initials, isSameDay } from "@/lib/format";
 import { responseStatus, type Thresholds } from "@/lib/response-time";
@@ -14,6 +14,8 @@ import { AssignSelect, StageSelect } from "@/components/contacts/contact-control
 import { CustomerBadge } from "@/components/deals/customer-badge";
 import { DealButtons } from "@/components/deals/deal-dialog";
 import type { Member, Stage } from "@/lib/workspace-data";
+import { numberChangeIndexes, numbersOwnedByOthers, type WaNumberInfo } from "@/lib/wa-numbers";
+import { NumberDot } from "./number-badge";
 import { MEDIA_TYPES, MessageMedia } from "./message-media";
 import { ResponseBadge } from "./response-badge";
 import { MESSAGE_COLUMNS, MESSAGE_PAGE_SIZE, type InboxContact, type InboxMessage } from "./types";
@@ -27,7 +29,8 @@ export function ConversationView({
   stages,
   members,
   canAssign,
-  numberLabel,
+  numbers,
+  usedNumberIds,
   adName,
   thresholds,
 }: {
@@ -39,7 +42,10 @@ export function ConversationView({
   stages: Stage[];
   members: Member[];
   canAssign: boolean;
-  numberLabel: string | null;
+  // Nomor WA workspace (urutan + warna tetap).
+  numbers: WaNumberInfo[];
+  // Nomor yang pernah dipakai pesan kontak ini (hanya untuk Owner/Supervisor).
+  usedNumberIds: string[];
   // Nama iklan (Meta → headline referral → id); null untuk organik.
   adName: string | null;
   thresholds: Thresholds;
@@ -177,6 +183,16 @@ export function ConversationView({
   }, [lastId]);
 
   const name = contact.nama ?? formatPhone(contact.nomor_hp);
+  const numberById = useMemo(() => Object.fromEntries(numbers.map((n) => [n.id, n])), [numbers]);
+  const viaNumber = contact.wa_number_id_terakhir ? numberById[contact.wa_number_id_terakhir] : undefined;
+  const numberChanges = useMemo(() => numberChangeIndexes(messages), [messages]);
+  // Pelanggan sama, nomor berbeda: nomor milik CS lain juga dihubungi.
+  const otherOwners = canAssign ? numbersOwnedByOthers(
+        [...usedNumberIds, ...messages.flatMap((m) => (m.wa_number_id ? [m.wa_number_id] : []))],
+        numbers,
+        contact.assigned_to,
+      ) : [];
+  const memberName = (id: string | null) => members.find((m) => m.id === id)?.nama ?? "CS lain";
 
   return (
     <section aria-label="Percakapan" className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
@@ -194,9 +210,15 @@ export function ConversationView({
           </span>
           <div className="flex min-w-0 flex-col">
             <h2 className="truncate text-base font-bold sm:text-[17px]">{name}</h2>
-            <span className="truncate text-[13px] text-muted-foreground">
+            <span className="flex min-w-0 items-center gap-1 truncate text-[13px] text-muted-foreground">
               {formatPhone(contact.nomor_hp)}
-              {numberLabel ? ` · via ${numberLabel}` : ""}
+              {viaNumber && (
+                <>
+                  {" · via "}
+                  {numbers.length > 1 && <NumberDot color={viaNumber.color} />}
+                  <span className="truncate">{viaNumber.label}</span>
+                </>
+              )}
             </span>
             <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} className="mt-0.5" />
           </div>
@@ -222,6 +244,29 @@ export function ConversationView({
             <DealButtons slug={slug} contactId={contact.id} contactName={name} repeat={contact.jumlah_closing > 0} />
           )}
         </div>
+        {otherOwners.length > 0 && (
+          <p
+            role="note"
+            data-testid="other-number-notice"
+            className="flex w-full items-start gap-2 rounded-lg border border-[#fedf89] bg-[#fffaeb] px-3 py-2 text-[13px] text-[#7a2e0e] lg:basis-full"
+          >
+            <Users aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span>
+              Pelanggan sama, nomor berbeda. Juga menghubungi{" "}
+              {otherOwners.map((n, i) => (
+                <Fragment key={n.id}>
+                  {i > 0 && ", "}
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    <NumberDot color={n.color} />
+                    {n.label}
+                  </span>{" "}
+                  (CS {memberName(n.csPemilik)})
+                </Fragment>
+              ))}
+              . Pindahkan lewat pilihan CS di atas jika perlu.
+            </span>
+          </p>
+        )}
       </div>
 
       <div className="flex gap-3 overflow-x-auto px-3 pt-3 [scrollbar-width:none] sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:overflow-visible sm:px-6 sm:pt-4 [&>*]:shrink-0">
@@ -280,11 +325,20 @@ export function ConversationView({
         {messages.map((m, i) => {
           const out = m.arah === "keluar";
           const showDay = i === 0 || !isSameDay(messages[i - 1]!.dikirim_pada, m.dikirim_pada);
+          const changedTo = numberChanges.has(i) && m.wa_number_id ? numberById[m.wa_number_id] : undefined;
           return (
             <Fragment key={m.id}>
               {showDay && (
                 <div className="self-center rounded-full bg-border px-3 py-1 text-xs text-secondary-foreground" suppressHydrationWarning>
                   {formatDayLabel(m.dikirim_pada, new Date(now))}
+                </div>
+              )}
+              {changedTo && (
+                <div data-testid="number-divider" className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                  <span aria-hidden className="h-px flex-1 bg-border" />
+                  <NumberDot color={changedTo.color} />
+                  {out ? `Dikirim dari ${changedTo.label}` : `Masuk ke ${changedTo.label}`}
+                  <span aria-hidden className="h-px flex-1 bg-border" />
                 </div>
               )}
               <div className={cn("flex", out ? "justify-end" : "justify-start")}>
