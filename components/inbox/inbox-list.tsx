@@ -25,6 +25,10 @@ import { responseStatus, type Thresholds } from "@/lib/response-time";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeWithAuth } from "@/lib/supabase/realtime";
 import { cn } from "@/lib/utils";
+import type { Peran } from "@/lib/types";
+import { ALL_NUMBERS, initialNumberTab, numberTabStorageKey, type NumberCounts, type WaNumberInfo } from "@/lib/wa-numbers";
+import { NumberBadge } from "./number-badge";
+import { NumberTabs } from "./number-tabs";
 import { NotificationToggle, showChatNotification } from "./notifications";
 import { ResponseBadge, SourceBadge } from "./response-badge";
 import { INBOX_PAGE_SIZE, type InboxContact, type Lookup } from "./types";
@@ -44,6 +48,10 @@ export function InboxList({
   initialContacts,
   initialSummary,
   numbers,
+  numberList,
+  initialNumberCounts,
+  userId,
+  peran,
   stages,
   members,
   adNames,
@@ -55,6 +63,11 @@ export function InboxList({
   initialContacts: InboxRow[];
   initialSummary: InboxSummary | null;
   numbers: Lookup;
+  // Nomor WA berurutan dengan warna tetap (tab nomor dan badge baris).
+  numberList: WaNumberInfo[];
+  initialNumberCounts: NumberCounts | null;
+  userId: string;
+  peran: Peran | null;
   stages: Option[];
   // Kosong untuk CS (CS hanya melihat kontak miliknya).
   members: Option[];
@@ -276,6 +289,38 @@ export function InboxList({
     };
   }, [workspaceId, refreshSummary]);
 
+  // Tab nomor: saat Inbox dibuka tanpa ?nomor, pakai pilihan terakhir user
+  // (localStorage) atau default per peran. Sekali saat mount saja.
+  const multiNumber = numberList.length > 1;
+  const storageKey = numberTabStorageKey(workspaceId, userId);
+  const numberResolved = useRef(false);
+  useEffect(() => {
+    if (numberResolved.current) return;
+    numberResolved.current = true;
+    if (!multiNumber || searchParams.has("nomor")) return;
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem(storageKey);
+    } catch {
+      // localStorage bisa diblokir (mode privat): pakai default.
+    }
+    const nomor = initialNumberTab(stored, peran, userId, numberList);
+    if (nomor) navigate({ nomor });
+  }, [multiNumber, searchParams, storageKey, peran, userId, numberList, navigate]);
+
+  const selectNumber = useCallback(
+    (nomor: string) => {
+      try {
+        window.localStorage.setItem(storageKey, nomor || ALL_NUMBERS);
+      } catch {
+        // abaikan: pilihan tetap berlaku lewat URL
+      }
+      navigate({ nomor });
+    },
+    [navigate, storageKey],
+  );
+  const numberById = useMemo(() => Object.fromEntries(numberList.map((n) => [n.id, n])), [numberList]);
+
   async function markAllRead() {
     const { error: rpcError } = await supabase.rpc("mark_all_contacts_read", { ws: workspaceId });
     if (rpcError) {
@@ -310,6 +355,14 @@ export function InboxList({
       )}
     >
       <div className="flex flex-col gap-3 border-b p-3 sm:p-4">
+        <NumberTabs
+          workspaceId={workspaceId}
+          numbers={numberList}
+          selected={filters.nomor}
+          onSelect={selectNumber}
+          initialCounts={initialNumberCounts}
+          refreshKey={summary}
+        />
         <div className="flex gap-2">
           <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-input px-3 text-muted-foreground focus-within:border-ring">
             <Search aria-hidden className="size-[18px] shrink-0" />
@@ -365,7 +418,7 @@ export function InboxList({
             {Object.keys(numbers).length > 1 && (
               <label className="col-span-2 flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground">
                 Nomor WhatsApp
-                <select value={filters.nomor} onChange={(e) => navigate({ nomor: e.target.value })} className={selectClass}>
+                <select value={filters.nomor} onChange={(e) => selectNumber(e.target.value)} className={selectClass}>
                   <option value="">Semua nomor</option>
                   {Object.entries(numbers).map(([id, label]) => (
                     <option key={id} value={id}>
@@ -522,6 +575,9 @@ export function InboxList({
                     <span className="flex flex-wrap items-center gap-1.5" suppressHydrationWarning>
                       <ResponseBadge status={responseStatus(c, now, thresholds)} />
                       <SourceBadge sumber={c.sumber} label={adLabel(c.ad_id, c.referral_headline, adNames)} />
+                      {multiNumber && c.wa_number_id_terakhir && numberById[c.wa_number_id_terakhir] && (
+                        <NumberBadge number={numberById[c.wa_number_id_terakhir]!} />
+                      )}
                     </span>
                   </span>
                 </Link>

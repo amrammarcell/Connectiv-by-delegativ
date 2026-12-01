@@ -16,6 +16,9 @@ import type { Database } from "@/lib/supabase/database";
 
 export const WORKSPACE_SLUG = process.env.E2E_WORKSPACE ?? "demo";
 export const E2E_PREFIX = "E2E-TEST";
+// Nomor WA kedua di workspace demo (dibuat global-setup). Label panjang supaya
+// tab nomor di layar HP perlu digeser.
+export const E2E_NUMBER_LABEL = `${E2E_PREFIX} Nomor Sales Kedua Cabang`;
 
 type Role = "owner" | "cs";
 type Account = { email: string; password: string };
@@ -59,7 +62,7 @@ export async function userIdByEmail(admin: Admin, email: string): Promise<string
 // operator seluler) supaya tidak mungkin bentrok dengan kontak sungguhan.
 export async function createTestContact(
   admin: Admin,
-  opts: { workspaceId: string; label: string; assignedTo?: string | null },
+  opts: { workspaceId: string; label: string; assignedTo?: string | null; waNumberId?: string | null },
 ) {
   const run = randomInt(10_000_000, 99_999_999);
   const { data: stage, error: stageError } = await admin
@@ -82,18 +85,22 @@ export async function createTestContact(
       sumber: "organik",
       stage_id: stage.id,
       assigned_to: opts.assignedTo ?? null,
+      wa_number_id_terakhir: opts.waNumberId ?? null,
     })
     .select("id")
     .single();
   if (error) throw error;
-  await insertIncoming(admin, { workspaceId: opts.workspaceId, contactId: data.id, isi: `Halo dari ${nama}` });
+  await insertIncoming(admin, { workspaceId: opts.workspaceId, contactId: data.id, isi: `Halo dari ${nama}`, waNumberId: opts.waNumberId });
   return { id: data.id, nama };
 }
 
 // Pesan masuk seperti hasil ingest webhook: pesan + ringkasan di kontak
 // (inbox hanya menampilkan kontak yang punya pesan_terakhir_pada).
-export async function insertIncoming(admin: Admin, opts: { workspaceId: string; contactId: string; isi: string }) {
-  const now = new Date().toISOString();
+export async function insertIncoming(
+  admin: Admin,
+  opts: { workspaceId: string; contactId: string; isi: string; waNumberId?: string | null; at?: string },
+) {
+  const now = opts.at ?? new Date().toISOString();
   const { error } = await admin.from("messages").insert({
     workspace_id: opts.workspaceId,
     contact_id: opts.contactId,
@@ -102,6 +109,7 @@ export async function insertIncoming(admin: Admin, opts: { workspaceId: string; 
     tipe: "text",
     isi: opts.isi,
     dikirim_pada: now,
+    wa_number_id: opts.waNumberId ?? null,
   });
   if (error) throw error;
   const { error: contactError } = await admin
@@ -111,6 +119,7 @@ export async function insertIncoming(admin: Admin, opts: { workspaceId: string; 
       pesan_terakhir_cuplikan: opts.isi.slice(0, 120),
       arah_pesan_terakhir: "masuk",
       menunggu_balasan_sejak: now,
+      ...(opts.waNumberId ? { wa_number_id_terakhir: opts.waNumberId } : {}),
     })
     .eq("id", opts.contactId);
   if (contactError) throw contactError;
@@ -123,5 +132,19 @@ export async function deleteTestContacts(admin: Admin, ids?: string[]) {
   let query = admin.from("contacts").delete().eq("workspace_id", ws).like("nama", `${E2E_PREFIX} %`);
   if (ids) query = query.in("id", ids);
   const { error } = await query;
+  if (error) throw error;
+}
+
+// Nomor WA uji (label berawalan E2E-TEST) di workspace demo.
+export async function testNumberIds(admin: Admin): Promise<string[]> {
+  const ws = await workspaceId(admin);
+  const { data, error } = await admin.from("wa_numbers").select("id").eq("workspace_id", ws).like("label", `${E2E_PREFIX} %`);
+  if (error) throw error;
+  return data.map((n) => n.id);
+}
+
+export async function deleteTestNumbers(admin: Admin) {
+  const ws = await workspaceId(admin);
+  const { error } = await admin.from("wa_numbers").delete().eq("workspace_id", ws).like("label", `${E2E_PREFIX} %`);
   if (error) throw error;
 }

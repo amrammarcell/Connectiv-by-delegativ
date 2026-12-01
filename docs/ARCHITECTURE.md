@@ -249,6 +249,15 @@ type NormalizedEvent =
 | Pesan `revoke` | `dihapus_pada` diisi, isi tetap disimpan; Inbox menampilkan "Pesan dihapus" (juga cuplikan jika pesan terakhir) |
 | `account_update` `PARTNER_REMOVED` / `ACCOUNT_DELETED` / `ACCOUNT_OFFBOARDED` | semua nomor di WABA itu (atau nomor di `phone_number`) `status = terputus`, `status_alasan` = event; pesan baru non-riwayat menyambungkan lagi |
 
+### Banyak nomor dalam satu workspace
+
+Satu Inbox gabungan (satu kontak per pelanggan, unik per `workspace_id, nomor_hp`), dengan penanda per nomor (`lib/wa-numbers.ts`):
+
+- Warna tetap per nomor dari urutan `tersambung_pada, id` (palet 8 warna, kontras AA); nomor baru tidak menggeser warna nomor lama. Dipakai di tab, badge baris Inbox, header percakapan, kartu Pipeline, dan dashboard.
+- Tab nomor di atas daftar Inbox (hanya jika > 1 nomor) menulis filter `nomor` di URL (= `wa_number_id_terakhir`); jumlah belum dibaca per nomor dari fungsi SQL `inbox_number_summary` (security invoker). Pilihan terakhir disimpan per user di localStorage; default Owner/Supervisor "Semua nomor", CS nomor miliknya jika tepat satu (`cs_pemilik`).
+- Percakapan: divider "Masuk ke / Dikirim dari <nomor>" saat `messages.wa_number_id` berganti; peringatan "Pelanggan sama, nomor berbeda" untuk Owner/Supervisor bila kontak pernah memakai nomor milik CS lain (`contact_wa_numbers`). Tidak ada assign ulang otomatis.
+- Dashboard: tabel perbandingan per nomor/sales (`dashboard_numbers`: kohort kontak, median respon, closing tanpa deal batal, revenue).
+
 ---
 
 ## 7. Realtime

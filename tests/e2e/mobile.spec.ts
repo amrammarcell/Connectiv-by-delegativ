@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { WORKSPACE_SLUG, adminClient, authFile, createTestContact, deleteTestContacts, workspaceId, type Admin } from "./env";
+import { E2E_NUMBER_LABEL, WORKSPACE_SLUG, adminClient, authFile, createTestContact, deleteTestContacts, workspaceId, type Admin } from "./env";
 
 // Smoke test layar HP (Pixel 7, lihat playwright.config.ts).
 test.use({ storageState: authFile("owner") });
@@ -38,6 +38,18 @@ test("inbox: daftar lalu percakapan satu kolom, bisa kembali", async ({ page }) 
 
   await conversation.getByRole("link", { name: "Kembali ke daftar" }).click();
   await expect(page.getByRole("region", { name: "Daftar percakapan" })).toBeVisible();
+});
+
+test("tab nomor WA bisa digeser tanpa menggeser halaman", async ({ page }) => {
+  await page.goto(`/w/${WORKSPACE_SLUG}/inbox`);
+  const tabs = page.getByRole("group", { name: "Nomor WhatsApp" });
+  await expect(tabs).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  const scrollable = await tabs.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(scrollable).toBe(true);
+  await tabs.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  await expect.poll(() => tabs.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(tabs.getByRole("button", { name: new RegExp(E2E_NUMBER_LABEL) })).toBeInViewport();
 });
 
 test("dashboard dan pipeline terbuka tanpa gulir horizontal halaman", async ({ page }) => {

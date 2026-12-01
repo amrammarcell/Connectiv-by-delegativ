@@ -17,6 +17,7 @@ import {
 import { GripVertical } from "lucide-react";
 import { moveContactStage } from "@/app/actions/contacts";
 import { DealDialog } from "@/components/deals/deal-dialog";
+import { NumberBadge } from "@/components/inbox/number-badge";
 import { ResponseBadge, SourceBadge } from "@/components/inbox/response-badge";
 import type { InboxContact, Lookup } from "@/components/inbox/types";
 import { adLabel } from "@/lib/inbox-filters";
@@ -26,6 +27,7 @@ import { formatPhone, initials } from "@/lib/format";
 import { responseStatus, type Thresholds } from "@/lib/response-time";
 import { subscribeWithAuth } from "@/lib/supabase/realtime";
 import { cn } from "@/lib/utils";
+import type { WaNumberInfo } from "@/lib/wa-numbers";
 import type { Member, Stage } from "@/lib/workspace-data";
 
 const STAGE_DOT: Record<number, string> = { 0: "#98a2b3", 1: "#2e90fa", 2: "#7a5af8", 3: "#f79009" };
@@ -45,6 +47,7 @@ export function PipelineBoard({
   initialDeals,
   thresholds,
   adNames,
+  numbers = [],
   canFilterByCs,
 }: {
   slug: string;
@@ -55,8 +58,11 @@ export function PipelineBoard({
   initialDeals: Deal[];
   thresholds: Thresholds;
   adNames: Lookup;
+  // Nomor WA (warna tetap); badge nomor hanya tampil jika lebih dari satu.
+  numbers?: WaNumberInfo[];
   canFilterByCs: boolean;
 }) {
+  const numberById = Object.fromEntries((numbers.length > 1 ? numbers : []).map((n) => [n.id, n]));
   const [contacts, setContacts] = useState(initialContacts);
   const [deals, setDeals] = useState(initialDeals);
   const [dealTarget, setDealTarget] = useState<{ contact: InboxContact; kind: DealStatus } | null>(null);
@@ -211,6 +217,7 @@ export function PipelineBoard({
                       deal={dealByContact[c.id]}
                       assignee={c.assigned_to ? memberName[c.assigned_to] : undefined}
                       adName={adLabel(c.ad_id, c.referral_headline, adNames)}
+                      number={c.wa_number_id_terakhir ? numberById[c.wa_number_id_terakhir] : undefined}
                       status={stage.tipe === "normal" ? responseStatus(c, now, thresholds) : null}
                       nextStage={position >= 0 ? normalStages[position + 1] : undefined}
                       onMove={(stageId) => move(c, stageId)}
@@ -286,6 +293,7 @@ function ContactCard({
   deal,
   assignee,
   adName,
+  number,
   status,
   nextStage,
   onMove,
@@ -297,6 +305,7 @@ function ContactCard({
   deal: Deal | undefined;
   assignee: string | undefined;
   adName: string;
+  number: WaNumberInfo | undefined;
   status: ReturnType<typeof responseStatus>;
   nextStage: Stage | undefined;
   onMove: (stageId: string) => void;
@@ -339,6 +348,7 @@ function ContactCard({
         </span>
       </div>
       <SourceBadge sumber={contact.sumber} label={adName} />
+      {number && <NumberBadge number={number} className="w-fit" />}
       {status?.waiting && (
         <span suppressHydrationWarning>
           <ResponseBadge status={status} />

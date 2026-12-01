@@ -7,6 +7,7 @@ import { EMPTY_FILTERS, inboxRpcArgs } from "@/lib/inbox-filters";
 import { requireWorkspace } from "@/lib/auth";
 import { getInboxLookups } from "@/lib/inbox";
 import { createClient } from "@/lib/supabase/server";
+import { toNumberCounts } from "@/lib/wa-numbers";
 import { getMembers, getStages } from "@/lib/workspace-data";
 
 export default function InboxLayout({ children, params }: LayoutProps<"/w/[slug]/inbox">) {
@@ -30,12 +31,14 @@ async function InboxListLoader({ params }: { params: Promise<{ slug: string }> }
   const supabase = await createClient();
   // Semua query paralel setelah akses terbukti. Halaman pertama tanpa filter;
   // filter dari URL dimuat oleh klien (layout tidak menerima searchParams).
-  const [{ numbers, adNames, adIds, thresholds }, stages, members, page, summary] = await Promise.all([
+  const [{ numbers, numberList, adNames, adIds, thresholds }, stages, members, page, summary, numberSummary] = await Promise.all([
     getInboxLookups(slug),
     getStages(slug),
     getMembers(slug),
     supabase.rpc("inbox_contacts", inboxRpcArgs(access.workspace.id, EMPTY_FILTERS, null, INBOX_PAGE_SIZE)),
     supabase.rpc("inbox_summary", { ws: access.workspace.id }),
+    // Jumlah per nomor untuk tab nomor (gagal → tab tanpa angka).
+    supabase.rpc("inbox_number_summary", { ws: access.workspace.id }),
   ]);
   if (page.error) throw new Error(`inbox_contacts: ${page.error.message}`);
   const s = summary.data?.[0];
@@ -51,6 +54,10 @@ async function InboxListLoader({ params }: { params: Promise<{ slug: string }> }
         s ? { total: Number(s.total), menunggu: Number(s.menunggu), iklan: Number(s.iklan), belum_dibaca: Number(s.belum_dibaca) } : null
       }
       numbers={numbers}
+      numberList={numberList}
+      initialNumberCounts={numberSummary.data ? toNumberCounts(numberSummary.data) : null}
+      userId={access.user.id}
+      peran={access.peran}
       stages={stages.map((st) => ({ id: st.id, nama: st.nama }))}
       members={canFilterByCs ? members : []}
       adNames={adNames}

@@ -22,7 +22,7 @@ export type InboxContact = {
 };
 
 export const MESSAGE_COLUMNS =
-  "id, contact_id, wa_message_id, arah, tipe, isi, media_mime, nama_file, media_status, media_size, dari_history, dikirim_pada, diedit_pada, dihapus_pada" as const;
+  "id, contact_id, wa_message_id, arah, tipe, isi, media_mime, nama_file, media_status, media_size, dari_history, dikirim_pada, diedit_pada, dihapus_pada, wa_number_id" as const;
 
 export type InboxMessage = {
   id: string;
@@ -41,6 +41,8 @@ export type InboxMessage = {
   // Diedit / ditarik ("hapus untuk semua") oleh pengirim.
   diedit_pada: string | null;
   dihapus_pada: string | null;
+  // Nomor WA yang dipakai pesan ini (divider "Masuk ke ..." saat nomor berganti).
+  wa_number_id: string | null;
 };
 
 export type Lookup = Record<string, string>;

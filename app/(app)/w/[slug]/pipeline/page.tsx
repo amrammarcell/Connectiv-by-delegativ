@@ -24,7 +24,7 @@ export default function Page({ params }: PageProps<"/w/[slug]/pipeline">) {
 
 async function PipelineLoader({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { access, adNames } = await getInboxLookups(slug);
+  const { access, adNames, numberList } = await getInboxLookups(slug);
   const supabase = await createClient();
   const [stages, members, contacts, deals] = await Promise.all([
     getStages(slug),
@@ -58,6 +58,7 @@ async function PipelineLoader({ params }: { params: Promise<{ slug: string }> })
       initialDeals={deals.data ?? []}
       thresholds={{ kuning: access.workspace.batas_kuning_menit, merah: access.workspace.batas_merah_menit }}
       adNames={adNames}
+      numbers={numberList}
       canFilterByCs={access.canManage || access.peran === "supervisor"}
     />
   );
