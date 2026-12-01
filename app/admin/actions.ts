@@ -3,6 +3,7 @@
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import { ensureUser } from "@/lib/accounts";
+import { resolveAdSyncAlertIfHealthy } from "@/lib/alerts";
 import { requireSuperAdmin } from "@/lib/auth";
 import { isWorkspaceMember } from "@/lib/workspace-data";
 import { createClient } from "@/lib/supabase/server";
@@ -146,10 +147,11 @@ export async function syncAdAccountNow(adAccountId: string): Promise<FormState> 
   const supabase = await createClient();
   const { data: account } = await supabase
     .from("ad_accounts")
-    .select("id, workspace_id, meta_ad_account_id")
+    .select("id, workspace_id, meta_ad_account_id, aktif")
     .eq("id", adAccountId)
     .maybeSingle();
   if (!account) return { error: "Ad account tidak ditemukan." };
+  if (!account.aktif) return { error: "Ad account nonaktif. Aktifkan lagi sebelum sync." };
 
   try {
     const result = await syncAdAccount(createAdminClient(), account, env.META_ADS_ACCESS_TOKEN, {
@@ -161,6 +163,56 @@ export async function syncAdAccountNow(adAccountId: string): Promise<FormState> 
     refresh();
     return { error: err instanceof Error ? err.message : "Sync gagal." };
   }
+}
+
+const adAccountIdSchema = z.uuid();
+
+// Nonaktifkan / aktifkan lagi: akun nonaktif tidak disinkron cron harian.
+// Data iklan yang sudah tersinkron tetap ada.
+export async function setAdAccountActive(adAccountId: string, aktif: boolean): Promise<FormState> {
+  await requireSuperAdmin();
+  const id = adAccountIdSchema.safeParse(adAccountId);
+  if (!id.success || typeof aktif !== "boolean") return { error: "Data tidak valid." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("ad_accounts")
+    .update({ aktif })
+    .eq("id", id.data)
+    .select("meta_ad_account_id");
+  if (error) {
+    console.error("setAdAccountActive", error.code, error.message);
+    return { error: "Gagal mengubah status ad account." };
+  }
+  if (!data.length) return { error: "Ad account tidak ditemukan." };
+
+  if (!aktif) await resolveAdSyncAlertIfHealthy(createAdminClient());
+  refresh();
+  return {
+    success: aktif
+      ? `Ad account ${data[0].meta_ad_account_id} aktif lagi. Klik Sync sekarang untuk menarik data.`
+      : `Ad account ${data[0].meta_ad_account_id} dinonaktifkan dan tidak akan disinkron.`,
+  };
+}
+
+// Hapus ad account: iklan & spend yang sudah tersinkron tetap ada
+// (ads.ad_account_id menjadi null), riwayat sync akun ini ikut terhapus (cascade).
+export async function deleteAdAccount(adAccountId: string): Promise<FormState> {
+  await requireSuperAdmin();
+  const id = adAccountIdSchema.safeParse(adAccountId);
+  if (!id.success) return { error: "Data tidak valid." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("ad_accounts").delete().eq("id", id.data).select("meta_ad_account_id");
+  if (error) {
+    console.error("deleteAdAccount", error.code, error.message);
+    return { error: "Gagal menghapus ad account." };
+  }
+  if (!data.length) return { error: "Ad account tidak ditemukan." };
+
+  await resolveAdSyncAlertIfHealthy(createAdminClient());
+  refresh();
+  return { success: `Ad account ${data[0].meta_ad_account_id} dihapus.` };
 }
 
 // Tombol "Proses ulang" di pemantauan webhook /admin. Dibatasi waktu supaya
