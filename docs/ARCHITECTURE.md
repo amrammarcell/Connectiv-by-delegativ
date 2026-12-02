@@ -267,7 +267,8 @@ Satu Inbox gabungan (satu kontak per pelanggan, unik per `workspace_id, nomor_hp
 
 - Klien berlangganan `postgres_changes` pada `messages` dan `contacts` dengan filter `workspace_id=eq.<id>`. RLS tetap berlaku pada Realtime.
 - Inbox: event `contacts` UPDATE → urutkan ulang daftar; event `messages` INSERT → tambahkan ke percakapan yang sedang dibuka.
-- Pipeline: event `contacts` UPDATE (`stage_id`) → pindahkan kartu, sehingga dua supervisor melihat perubahan yang sama.
+- Pipeline: event `contacts` UPDATE (`stage_id`) → pindahkan kartu, sehingga dua supervisor melihat perubahan yang sama. Kontak yang belum termuat (chat baru, impor riwayat) dikumpulkan ±0,8 detik lalu diperiksa lewat `pipeline_contacts(p_ids)` dengan filter yang sama; jumlah per stage dimuat ulang lewat `pipeline_counts`.
+- Pipeline per kolom (`lib/pipeline.ts`, `lib/pipeline-data.ts`): setiap stage memuat 50 kartu teratas (keyset `urut, id`; Closing/Lost diurutkan menurut deal atau pesan terakhir) dengan tombol "Muat lebih". Kontak "hanya riwayat" (tidak punya pesan `dari_history = false`, biasanya impor coexistence) disembunyikan dari stage pertama secara default; tautan "+N dari riwayat chat" menampilkannya. Di stage lain selalu tampil.
 - Waktu relatif ("12 mnt lalu") dihitung di klien dengan timer 30 detik, tanpa query ulang.
 
 ---

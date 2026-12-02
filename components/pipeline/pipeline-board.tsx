@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -18,20 +18,39 @@ import { GripVertical } from "lucide-react";
 import { moveContactStage } from "@/app/actions/contacts";
 import { CustomerBadge } from "@/components/deals/customer-badge";
 import { DealDialog } from "@/components/deals/deal-dialog";
-import { NumberBadge } from "@/components/inbox/number-badge";
+import { NumberBadge, NumberDot } from "@/components/inbox/number-badge";
 import { ResponseBadge, SourceBadge } from "@/components/inbox/response-badge";
 import type { InboxContact, Lookup } from "@/components/inbox/types";
 import { adLabel } from "@/lib/inbox-filters";
 import { useNow } from "@/hooks/use-now";
 import { ALASAN_LABEL, formatRupiah, latestDealByContact, type Deal, type DealStatus } from "@/lib/deals";
 import { formatPhone, initials } from "@/lib/format";
+import {
+  cardsForStage,
+  cursorFrom,
+  cursorsFromInitial,
+  DEFAULT_FILTERS,
+  matchesFilters,
+  mergeCards,
+  shiftCount,
+  sortKey,
+  type Cursors,
+  type PipelineContact,
+  type PipelineCounts,
+  type PipelineFilters,
+} from "@/lib/pipeline";
+import { closedContactIds, fetchCards, fetchCardsByIds, fetchCounts, fetchDeals } from "@/lib/pipeline-data";
 import { responseStatus, type Thresholds } from "@/lib/response-time";
+import { createClient } from "@/lib/supabase/client";
 import { subscribeWithAuth } from "@/lib/supabase/realtime";
 import { cn } from "@/lib/utils";
 import type { WaNumberInfo } from "@/lib/wa-numbers";
 import type { Member, Stage } from "@/lib/workspace-data";
 
 const STAGE_DOT: Record<number, string> = { 0: "#98a2b3", 1: "#2e90fa", 2: "#7a5af8", 3: "#f79009" };
+// Jeda sebelum pembaruan realtime digabung (impor riwayat bisa mengirim
+// ribuan event berturut-turut).
+const REALTIME_DEBOUNCE_MS = 800;
 
 function dotColor(stage: Stage, index: number) {
   if (stage.tipe === "closing") return "#12b76a";
@@ -39,12 +58,16 @@ function dotColor(stage: Stage, index: number) {
   return STAGE_DOT[index % 4];
 }
 
+type RealtimeContact = InboxContact & { dibuat_pada?: string | null };
+
 export function PipelineBoard({
   slug,
   workspaceId,
   stages,
   members,
   initialContacts,
+  initialCounts,
+  initialCursors,
   initialDeals,
   thresholds,
   adNames,
@@ -55,19 +78,27 @@ export function PipelineBoard({
   workspaceId: string;
   stages: Stage[];
   members: Member[];
-  initialContacts: InboxContact[];
+  initialContacts: PipelineContact[];
+  initialCounts: PipelineCounts;
+  initialCursors: Cursors;
   initialDeals: Deal[];
   thresholds: Thresholds;
   adNames: Lookup;
-  // Nomor WA (warna tetap); badge nomor hanya tampil jika lebih dari satu.
+  // Nomor WA (warna tetap); badge dan filter nomor hanya tampil jika lebih dari satu.
   numbers?: WaNumberInfo[];
   canFilterByCs: boolean;
 }) {
-  const numberById = Object.fromEntries((numbers.length > 1 ? numbers : []).map((n) => [n.id, n]));
+  const supabase = useMemo(() => createClient(), []);
+  const multiNumber = numbers.length > 1;
+  const numberById = Object.fromEntries((multiNumber ? numbers : []).map((n) => [n.id, n]));
   const [contacts, setContacts] = useState(initialContacts);
+  const [counts, setCounts] = useState(initialCounts);
+  const [cursors, setCursors] = useState(initialCursors);
   const [deals, setDeals] = useState(initialDeals);
+  const [filters, setFilters] = useState<PipelineFilters>(DEFAULT_FILTERS);
+  const [loadingStage, setLoadingStage] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [dealTarget, setDealTarget] = useState<{ contact: InboxContact; kind: DealStatus } | null>(null);
-  const [csFilter, setCsFilter] = useState<string>("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [, startTransition] = useTransition();
@@ -78,7 +109,74 @@ export function PipelineBoard({
     useSensor(KeyboardSensor),
   );
 
-  // Perpindahan stage dan Closing/Lost oleh user lain langsung terlihat.
+  const memberName = useMemo(() => Object.fromEntries(members.map((m) => [m.id, m.nama])), [members]);
+  const stageById = useMemo(() => Object.fromEntries(stages.map((s) => [s.id, s])), [stages]);
+  const closedStages = useMemo(() => new Set(stages.filter((s) => s.tipe !== "normal").map((s) => s.id)), [stages]);
+  const dealByContact = useMemo(() => latestDealByContact(deals), [deals]);
+  const normalStages = stages.filter((s) => s.tipe === "normal");
+  const firstStageId = normalStages[0]?.id;
+  const activeContact = activeId ? contacts.find((c) => c.id === activeId) : undefined;
+
+  // Nilai terbaru untuk callback realtime (langganan dibuat sekali per workspace).
+  const live = useRef({ filters, contacts, closedStages, dealByContact });
+  useEffect(() => {
+    live.current = { filters, contacts, closedStages, dealByContact };
+  });
+
+  // Nomor permintaan muat ulang: hasil permintaan lama (filter sudah berganti) diabaikan.
+  const generation = useRef(0);
+
+  const addDeals = useCallback(
+    async (cards: PipelineContact[]) => {
+      const ids = closedContactIds(cards, live.current.closedStages);
+      if (ids.length === 0) return;
+      const rows = await fetchDeals(supabase, ids);
+      setDeals((current) => {
+        const known = new Set(current.map((d) => d.id));
+        return [...current, ...rows.filter((d) => !known.has(d.id))];
+      });
+    },
+    [supabase],
+  );
+
+  // Pembaruan realtime digabung: kontak yang belum termuat diperiksa lewat
+  // filter yang sama di SQL (termasuk "hanya riwayat"), lalu jumlah dimuat ulang.
+  const pending = useRef(new Set<string>());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flush = useCallback(async () => {
+    timer.current = null;
+    const gen = generation.current;
+    const f = live.current.filters;
+    const ids = [...pending.current];
+    pending.current.clear();
+    try {
+      const [rows, fresh] = await Promise.all([
+        ids.length ? fetchCardsByIds(supabase, workspaceId, f, ids) : Promise.resolve([]),
+        fetchCounts(supabase, workspaceId, f),
+      ]);
+      if (gen !== generation.current) return;
+      setContacts((current) => mergeCards(current, rows));
+      setCounts(fresh);
+      await addDeals(rows);
+    } catch {
+      // Pembaruan berikutnya (atau muat ulang halaman) memperbaiki tampilan.
+    }
+  }, [supabase, workspaceId, addDeals]);
+  const schedule = useCallback(
+    (id?: string) => {
+      if (id) pending.current.add(id);
+      if (!timer.current) timer.current = setTimeout(flush, REALTIME_DEBOUNCE_MS);
+    },
+    [flush],
+  );
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  // Perpindahan stage, chat baru, dan Closing/Lost oleh user lain langsung terlihat.
   useEffect(
     () =>
       subscribeWithAuth(`pipeline:${workspaceId}`, (channel) =>
@@ -86,18 +184,43 @@ export function PipelineBoard({
           .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "contacts", filter: `workspace_id=eq.${workspaceId}` },
-            (payload) =>
-              setContacts((current) => {
-                if (payload.eventType === "DELETE") return current.filter((c) => c.id !== (payload.old as { id: string }).id);
-                const row = payload.new as InboxContact;
-                const exists = current.some((c) => c.id === row.id);
-                return exists ? current.map((c) => (c.id === row.id ? row : c)) : [row, ...current];
-              }),
+            (payload) => {
+              if (payload.eventType === "DELETE") {
+                const id = (payload.old as { id: string }).id;
+                setContacts((current) => current.filter((c) => c.id !== id));
+                schedule();
+                return;
+              }
+              const row = payload.new as RealtimeContact;
+              const { filters: f, contacts: loaded, closedStages: closed, dealByContact: latest } = live.current;
+              if (!loaded.some((c) => c.id === row.id)) {
+                // Belum termuat: chat baru, kontak dipindah ke sini, atau impor riwayat.
+                schedule(row.id);
+                return;
+              }
+              setContacts((current) =>
+                matchesFilters(row, f)
+                  ? current.map((c) =>
+                      c.id === row.id
+                        ? { ...c, ...row, urut: sortKey(row, closed.has(row.stage_id ?? ""), latest[row.id]?.pada) }
+                        : c,
+                    )
+                  : current.filter((c) => c.id !== row.id),
+              );
+              schedule();
+            },
           )
           .on(
             "postgres_changes",
             { event: "INSERT", schema: "public", table: "deals", filter: `workspace_id=eq.${workspaceId}` },
-            (payload) => setDeals((current) => [...current, payload.new as Deal]),
+            (payload) => {
+              const deal = payload.new as Deal;
+              setDeals((current) => [...current, deal]);
+              setContacts((current) =>
+                current.map((c) => (c.id === deal.contact_id && Date.parse(deal.pada) > Date.parse(c.urut) ? { ...c, urut: deal.pada } : c)),
+              );
+              schedule();
+            },
           )
           // Koreksi dan pembatalan deal.
           .on(
@@ -106,20 +229,54 @@ export function PipelineBoard({
             (payload) => {
               const row = payload.new as Deal;
               setDeals((current) => current.map((d) => (d.id === row.id ? row : d)));
+              schedule();
             },
           ),
       ),
-    [workspaceId],
+    [workspaceId, schedule],
   );
 
-  const memberName = useMemo(() => Object.fromEntries(members.map((m) => [m.id, m.nama])), [members]);
-  const stageById = useMemo(() => Object.fromEntries(stages.map((s) => [s.id, s])), [stages]);
-  const dealByContact = useMemo(() => latestDealByContact(deals), [deals]);
-  const normalStages = stages.filter((s) => s.tipe === "normal");
-  const visible = csFilter ? contacts.filter((c) => c.assigned_to === csFilter) : contacts;
-  const activeContact = activeId ? contacts.find((c) => c.id === activeId) : undefined;
+  // Filter berubah → semua kolom dan jumlah dimuat ulang dari awal.
+  async function applyFilters(next: PipelineFilters) {
+    setFilters(next);
+    const gen = ++generation.current;
+    setReloading(true);
+    try {
+      const [fresh, cards] = await Promise.all([
+        fetchCounts(supabase, workspaceId, next),
+        fetchCards(supabase, workspaceId, next),
+      ]);
+      if (gen !== generation.current) return;
+      setContacts(cards);
+      setCounts(fresh);
+      setCursors(cursorsFromInitial(stages.map((s) => s.id), cards));
+      await addDeals(cards);
+    } catch (error) {
+      if (gen === generation.current) setMessage({ tone: "error", text: `Gagal memuat pipeline: ${(error as Error).message}` });
+    } finally {
+      if (gen === generation.current) setReloading(false);
+    }
+  }
 
-  function move(contact: InboxContact, stageId: string) {
+  async function loadMore(stageId: string) {
+    const cursor = cursors[stageId];
+    if (!cursor || loadingStage) return;
+    const gen = generation.current;
+    setLoadingStage(stageId);
+    try {
+      const rows = await fetchCards(supabase, workspaceId, filters, { stage: stageId, cursor });
+      if (gen !== generation.current) return;
+      setContacts((current) => mergeCards(current, rows));
+      setCursors((current) => ({ ...current, [stageId]: cursorFrom(rows) }));
+      await addDeals(rows);
+    } catch (error) {
+      setMessage({ tone: "error", text: `Gagal memuat kartu: ${(error as Error).message}` });
+    } finally {
+      setLoadingStage(null);
+    }
+  }
+
+  function move(contact: PipelineContact, stageId: string) {
     const target = stageById[stageId];
     if (!target || contact.stage_id === stageId) return;
     // Closing wajib nilai dan Lost wajib alasan, jadi lewat dialog.
@@ -129,11 +286,14 @@ export function PipelineBoard({
     }
     const previous = contact.stage_id;
     const name = contact.nama ?? formatPhone(contact.nomor_hp);
-    setContacts((current) => current.map((c) => (c.id === contact.id ? { ...c, stage_id: stageId } : c)));
+    const urut = sortKey(contact, false);
+    setContacts((current) => current.map((c) => (c.id === contact.id ? { ...c, stage_id: stageId, urut } : c)));
+    setCounts((current) => shiftCount(current, previous, stageId));
     startTransition(async () => {
       const result = await moveContactStage(slug, contact.id, stageId);
       if (result.error) {
-        setContacts((current) => current.map((c) => (c.id === contact.id ? { ...c, stage_id: previous } : c)));
+        setContacts((current) => current.map((c) => (c.id === contact.id ? { ...contact } : c)));
+        setCounts((current) => (previous ? shiftCount(current, stageId, previous) : current));
         setMessage({ tone: "error", text: result.error });
       } else {
         setMessage({ tone: "ok", text: `${name} dipindah ke ${target.nama}.` });
@@ -151,36 +311,55 @@ export function PipelineBoard({
     if (contact && event.over) move(contact, String(event.over.id));
   }
 
-  const activeCount = contacts.filter((c) => stageById[c.stage_id ?? ""]?.tipe === "normal").length;
-  const closingTotal = contacts.reduce(
-    (sum, c) => sum + (stageById[c.stage_id ?? ""]?.tipe === "closing" ? (dealByContact[c.id]?.nilai ?? 0) : 0),
-    0,
-  );
+  const activeCount = normalStages.reduce((sum, s) => sum + (counts[s.id]?.total ?? 0), 0);
+  const closingTotal = stages.reduce((sum, s) => sum + (s.tipe === "closing" ? (counts[s.id]?.nilai ?? 0) : 0), 0);
+  const riwayatCount = firstStageId ? (counts[firstStageId]?.riwayat ?? 0) : 0;
+
+  const chip = (active: boolean) =>
+    cn(
+      "flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold",
+      active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-secondary-foreground",
+    );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-3 sm:px-7 sm:pt-4">
-        <p className="text-[13px] text-muted-foreground">
-          {activeCount} kontak aktif · {formatRupiah(closingTotal)} closing · seret kartu atau pakai tombol di kartu
+        <p className="text-[13px] text-muted-foreground" data-testid="pipeline-summary">
+          {activeCount.toLocaleString("id-ID")} kontak aktif · {formatRupiah(closingTotal)} closing · seret kartu atau pakai tombol di kartu
         </p>
-        {canFilterByCs && members.length > 0 && (
-          <div role="group" aria-label="Filter CS" className="-mx-3 flex w-[calc(100%+1.5rem)] gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0 [&>*]:shrink-0">
-            {[{ id: "", nama: "Semua" }, ...members].map((m) => (
-              <button
-                key={m.id || "semua"}
-                type="button"
-                aria-pressed={csFilter === m.id}
-                onClick={() => setCsFilter(m.id)}
-                className={cn(
-                  "min-h-9 rounded-full border px-3 text-[13px] font-semibold",
-                  csFilter === m.id ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-secondary-foreground",
-                )}
-              >
-                {m.nama}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+          {canFilterByCs && members.length > 0 && (
+            <div role="group" aria-label="Filter CS" className="-mx-3 flex w-[calc(100%+1.5rem)] gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0 [&>*]:shrink-0">
+              {[{ id: "", nama: "Semua" }, ...members].map((m) => (
+                <button
+                  key={m.id || "semua"}
+                  type="button"
+                  aria-pressed={filters.cs === m.id}
+                  onClick={() => applyFilters({ ...filters, cs: m.id })}
+                  className={chip(filters.cs === m.id)}
+                >
+                  {m.nama}
+                </button>
+              ))}
+            </div>
+          )}
+          {multiNumber && (
+            <div role="group" aria-label="Filter nomor WhatsApp" className="-mx-3 flex w-[calc(100%+1.5rem)] gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0 [&>*]:shrink-0">
+              {[{ id: "", label: "Semua nomor", color: null as number | null }, ...numbers].map((n) => (
+                <button
+                  key={n.id || "semua"}
+                  type="button"
+                  aria-pressed={filters.nomor === n.id}
+                  onClick={() => applyFilters({ ...filters, nomor: n.id })}
+                  className={chip(filters.nomor === n.id)}
+                >
+                  {n.color !== null && <NumberDot color={n.color} />}
+                  {n.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <p
@@ -203,20 +382,43 @@ export function PipelineBoard({
         onDragCancel={() => setActiveId(null)}
       >
         {/* HP: kolom digeser horizontal satu per satu (snap). Laptop: semua kolom berdampingan. */}
-        <div className="min-h-0 flex-1 snap-x snap-mandatory scroll-px-3 overflow-x-auto px-3 pt-3 pb-6 sm:snap-none sm:px-7">
+        <div
+          aria-busy={reloading}
+          className={cn(
+            "min-h-0 flex-1 snap-x snap-mandatory scroll-px-3 overflow-x-auto px-3 pt-3 pb-6 transition-opacity sm:snap-none sm:px-7",
+            reloading && "opacity-60",
+          )}
+        >
           <div className="grid auto-cols-[82vw] grid-flow-col gap-3 sm:auto-cols-[minmax(210px,1fr)] sm:gap-3.5 lg:min-w-[1320px]">
             {stages.map((stage, index) => {
-              const cards = visible
-                .filter((c) => c.stage_id === stage.id)
-                .sort((a, b) => (b.pesan_terakhir_pada ?? "").localeCompare(a.pesan_terakhir_pada ?? ""));
+              const cards = cardsForStage(contacts, stage.id).filter((c) => matchesFilters(c, filters));
               const position = normalStages.findIndex((s) => s.id === stage.id);
+              const total = counts[stage.id]?.total ?? cards.length;
+              const hasMore = Boolean(cursors[stage.id]) && cards.length < total;
               return (
                 <StageColumn
                   key={stage.id}
                   stage={stage}
                   color={dotColor(stage, index)}
-                  count={cards.length}
-                  total={stage.tipe === "closing" ? cards.reduce((sum, c) => sum + (dealByContact[c.id]?.nilai ?? 0), 0) : undefined}
+                  count={total}
+                  empty={cards.length === 0}
+                  total={stage.tipe === "closing" ? counts[stage.id]?.nilai : undefined}
+                  notice={
+                    stage.id === firstStageId && riwayatCount > 0 ? (
+                      <button
+                        type="button"
+                        aria-pressed={filters.riwayat}
+                        data-testid="riwayat-toggle"
+                        onClick={() => applyFilters({ ...filters, riwayat: !filters.riwayat })}
+                        title="Kontak dari impor riwayat chat yang belum pernah chat lagi sejak nomor tersambung"
+                        className="mx-1 w-fit text-left text-xs font-semibold text-primary hover:underline"
+                      >
+                        {filters.riwayat
+                          ? `Sembunyikan ${riwayatCount.toLocaleString("id-ID")} dari riwayat chat`
+                          : `+${riwayatCount.toLocaleString("id-ID")} dari riwayat chat`}
+                      </button>
+                    ) : null
+                  }
                 >
                   {cards.map((c) => (
                     <ContactCard
@@ -234,6 +436,16 @@ export function PipelineBoard({
                       onDeal={(kind) => setDealTarget({ contact: c, kind })}
                     />
                   ))}
+                  {hasMore && (
+                    <button
+                      type="button"
+                      onClick={() => loadMore(stage.id)}
+                      disabled={loadingStage === stage.id}
+                      className="min-h-9 rounded-lg border border-input bg-card px-3 text-xs font-semibold text-secondary-foreground hover:bg-muted disabled:opacity-60"
+                    >
+                      {loadingStage === stage.id ? "Memuat…" : `Muat lebih (${(total - cards.length).toLocaleString("id-ID")} lagi)`}
+                    </button>
+                  )}
                 </StageColumn>
               );
             })}
@@ -265,13 +477,17 @@ function StageColumn({
   stage,
   color,
   count,
+  empty,
   total,
+  notice,
   children,
 }: {
   stage: Stage;
   color: string;
   count: number;
+  empty: boolean;
   total?: number;
+  notice?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
@@ -288,11 +504,14 @@ function StageColumn({
       <div className="flex items-center gap-2 px-1 pt-1">
         <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />
         <h2 className="text-sm font-bold">{stage.nama}</h2>
-        <span className="rounded-full border bg-card px-2 text-xs text-muted-foreground">{count}</span>
+        <span data-testid="stage-count" className="rounded-full border bg-card px-2 text-xs text-muted-foreground">
+          {count.toLocaleString("id-ID")}
+        </span>
         {total ? <span className="ml-auto text-xs font-semibold text-[#05603a]">{formatRupiah(total)}</span> : null}
       </div>
+      {notice}
       {children}
-      {count === 0 && <p className="px-2 py-4 text-center text-[13px] text-muted-foreground">Belum ada kontak</p>}
+      {empty && <p className="px-2 py-4 text-center text-[13px] text-muted-foreground">Belum ada kontak</p>}
     </section>
   );
 }
