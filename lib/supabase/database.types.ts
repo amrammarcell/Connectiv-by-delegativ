@@ -1422,6 +1422,52 @@ export type Database = {
         Returns: string[]
       }
       pilot_json_array: { Args: { v: Json }; Returns: Json }
+      pipeline_contacts: {
+        Args: {
+          p_batas?: number
+          p_cs?: string
+          p_ids?: string[]
+          p_kursor_id?: string
+          p_kursor_waktu?: string
+          p_stage?: string
+          p_tanpa_riwayat?: boolean
+          p_wa_number?: string
+          ws: string
+        }
+        Returns: {
+          ad_id: string
+          arah_pesan_terakhir: Database["public"]["Enums"]["arah_pesan"]
+          assigned_to: string
+          id: string
+          jumlah_closing: number
+          menunggu_balasan_sejak: string
+          nama: string
+          nomor_hp: string
+          pesan_terakhir_cuplikan: string
+          pesan_terakhir_pada: string
+          referral_headline: string
+          stage_id: string
+          sumber: string
+          total_closing: number
+          urut: string
+          wa_number_id_terakhir: string
+          workspace_id: string
+        }[]
+      }
+      pipeline_counts: {
+        Args: {
+          p_cs?: string
+          p_tanpa_riwayat?: boolean
+          p_wa_number?: string
+          ws: string
+        }
+        Returns: {
+          nilai: number
+          riwayat: number
+          stage_id: string
+          total: number
+        }[]
+      }
       pilot_metrics: {
         Args: { dari: string; sampai: string; ws: string }
         Returns: Json

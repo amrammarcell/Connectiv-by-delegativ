@@ -19,7 +19,8 @@
     "webhook:reprocess": "tsx --env-file=.env.local scripts/webhook-reprocess.mts",
     "webhook:backfill-edits": "tsx --env-file=.env.local scripts/webhook-backfill-edits.mts",
     "cleanup:test-workspaces": "tsx --env-file=.env.local scripts/cleanup-test-workspaces.mts",
-    "perf:pages": "tsx --env-file=.env.local scripts/perf-pages.mts"
+    "perf:pages": "tsx --env-file=.env.local scripts/perf-pages.mts",
+    "perf:pipeline": "tsx --env-file=.env.local scripts/perf-pipeline.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
