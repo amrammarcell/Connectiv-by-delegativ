@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { E2E_PREFIX, WORKSPACE_SLUG, adminClient, authFile, deleteTestContacts, workspaceId, type Admin } from "./env";
+import { E2E_PREFIX, WORKSPACE_SLUG, adminClient, authFile, createTestContact, deleteTestContacts, workspaceId, type Admin } from "./env";
 
 // Pipeline per kolom: jumlah per stage di header, "Muat lebih" per kolom, dan
 // kontak "hanya riwayat" (impor riwayat chat) yang disembunyikan dari stage
@@ -109,6 +109,22 @@ test("header kolom menampilkan jumlah, Muat lebih memuat kartu berikutnya", asyn
   // Semua kartu sudah termuat: tombol hilang dan jumlah kartu = jumlah di header.
   await expect(more).toHaveCount(0);
   await expect(cards).toHaveCount(count ?? 0);
+});
+
+test("chat baru muncul di stage pertama tanpa reload, jumlah ikut naik", async ({ page }) => {
+  const { data: first } = await admin.from("stages").select("id, nama").eq("workspace_id", ws).eq("tipe", "normal").order("urutan").limit(1).single();
+  await page.goto(`/w/${WORKSPACE_SLUG}/pipeline`);
+  const column = page.getByRole("region", { name: first!.nama, exact: true });
+  const countBadge = column.getByTestId("stage-count");
+  await expect(countBadge).toBeVisible();
+  // Langganan realtime butuh sesaat setelah halaman terbuka.
+  await page.waitForTimeout(2_000);
+  const before = Number((await countBadge.innerText()).replace(/\D/g, ""));
+
+  const live = await createTestContact(admin, { workspaceId: ws, label: "pipe-live" });
+  ids.push(live.id);
+  await expect(column.locator("article").filter({ hasText: live.nama })).toBeVisible();
+  await expect.poll(async () => Number((await countBadge.innerText()).replace(/\D/g, ""))).toBe(before + 1);
 });
 
 test("kontak dari riwayat chat tersembunyi di stage pertama sampai ditampilkan", async ({ page }) => {
