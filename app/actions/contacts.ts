@@ -6,6 +6,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { ALASAN_LOST } from "@/lib/deals";
 import { createClient } from "@/lib/supabase/server";
 import { workspaceTags } from "@/lib/workspace-cache";
+import { canAddStage, canDeleteStage, moveTargets, stageNameSchema, stageSqlError, validateStageName } from "@/lib/stages";
 import { isWorkspaceMember } from "@/lib/workspace-data";
 
 // Aksi kontak dan pipeline. Setiap aksi memeriksa akses sendiri, lalu menulis
@@ -102,7 +103,15 @@ export async function deleteContactNote(slug: string, noteId: string): Promise<A
   return {};
 }
 
-const stageNameSchema = z.string().trim().min(1, "Nama stage wajib diisi.").max(40, "Nama stage maksimal 40 karakter.");
+// Stage terkini dari database (bukan cache) untuk validasi aksi stage.
+async function loadStages(supabase: Awaited<ReturnType<typeof createClient>>, workspaceId: string) {
+  const { data, error } = await supabase
+    .from("stages")
+    .select("id, nama, urutan, tipe")
+    .eq("workspace_id", workspaceId)
+    .order("urutan");
+  return error ? null : data;
+}
 
 export async function renameStage(slug: string, stageId: string, nama: string): Promise<ActionResult> {
   const parsed = stageNameSchema.safeParse(nama);
@@ -112,9 +121,14 @@ export async function renameStage(slug: string, stageId: string, nama: string): 
   if (!access.canManage) return { error: "Hanya Owner yang bisa mengubah stage." };
   const supabase = await createClient();
 
+  const stages = await loadStages(supabase, access.workspace.id);
+  if (!stages) return { error: "Gagal mengubah nama stage." };
+  const valid = validateStageName(parsed.data, stages, stageId);
+  if (!valid.ok) return { error: valid.error };
+
   const { data, error } = await supabase
     .from("stages")
-    .update({ nama: parsed.data })
+    .update({ nama: valid.nama })
     .eq("id", stageId)
     .eq("workspace_id", access.workspace.id)
     .select("id");
@@ -123,6 +137,77 @@ export async function renameStage(slug: string, stageId: string, nama: string): 
   updateTag(workspaceTags.stages(access.workspace.id));
   refresh();
   return {};
+}
+
+export async function addStage(slug: string, nama: string): Promise<ActionResult & { id?: string }> {
+  const parsed = stageNameSchema.safeParse(nama);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const access = await requireWorkspace(slug);
+  if (!access.canManage) return { error: "Hanya Owner yang bisa menambah stage." };
+  const supabase = await createClient();
+
+  const stages = await loadStages(supabase, access.workspace.id);
+  if (!stages) return { error: "Gagal menambah stage." };
+  const room = canAddStage(stages);
+  if (!room.ok) return { error: room.error };
+  const valid = validateStageName(parsed.data, stages);
+  if (!valid.ok) return { error: valid.error };
+
+  const { data, error } = await supabase.rpc("add_stage", { ws: access.workspace.id, p_nama: valid.nama });
+  if (error) return { error: stageSqlError(error.message, "Gagal menambah stage.") };
+
+  updateTag(workspaceTags.stages(access.workspace.id));
+  refresh();
+  return { id: data };
+}
+
+// Jumlah semua kontak di stage (termasuk kontak "hanya riwayat" yang
+// disembunyikan di Pipeline), untuk dialog hapus stage.
+export async function countStageContacts(slug: string, stageId: string): Promise<ActionResult & { total?: number }> {
+  if (!uuid.safeParse(stageId).success) return { error: "Data tidak valid." };
+  const access = await requireWorkspace(slug);
+  if (!access.canManage) return { error: "Hanya Owner yang bisa menghapus stage." };
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .from("contacts")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", access.workspace.id)
+    .eq("stage_id", stageId);
+  if (error) return { error: "Gagal menghitung kontak di stage." };
+  return { total: count ?? 0 };
+}
+
+export async function deleteStage(
+  slug: string,
+  stageId: string,
+  targetId: string | null,
+): Promise<ActionResult & { moved?: number }> {
+  if (!uuid.safeParse(stageId).success || (targetId !== null && !uuid.safeParse(targetId).success)) {
+    return { error: "Data tidak valid." };
+  }
+  const access = await requireWorkspace(slug);
+  if (!access.canManage) return { error: "Hanya Owner yang bisa menghapus stage." };
+  const supabase = await createClient();
+
+  const stages = await loadStages(supabase, access.workspace.id);
+  const stage = stages?.find((s) => s.id === stageId);
+  if (!stages || !stage) return { error: "Stage tidak ditemukan. Muat ulang halaman." };
+  const allowed = canDeleteStage(stage, stages);
+  if (!allowed.ok) return { error: allowed.error };
+  if (targetId !== null && !moveTargets(stage, stages).some((s) => s.id === targetId)) {
+    return { error: "Stage tujuan tidak valid." };
+  }
+
+  const { data, error } = await supabase.rpc("delete_stage", {
+    ws: access.workspace.id,
+    p_stage: stageId,
+    p_target: targetId,
+  });
+  if (error) return { error: stageSqlError(error.message, "Gagal menghapus stage.") };
+
+  updateTag(workspaceTags.stages(access.workspace.id));
+  refresh();
+  return { moved: data };
 }
 
 export async function reorderStages(slug: string, stageIds: string[]): Promise<ActionResult> {
