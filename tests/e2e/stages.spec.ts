@@ -58,7 +58,7 @@ test("tambah → naikkan → hapus stage dengan memindahkan kontak", async ({ pa
   await expect(section.getByTestId("stage-normal").first()).toContainText("Stage masuk");
 
   // Tambah: masuk setelah stage normal terakhir, sebelum Closing.
-  await section.getByLabel("Nama stage baru").fill(stageName);
+  await section.getByLabel("Nama stage baru", { exact: true }).fill(stageName);
   await section.getByRole("button", { name: "Tambah stage" }).click();
   await expect(section.getByRole("status")).toHaveText(`Stage "${stageName}" ditambahkan sebelum ${original.find((s) => s.tipe === "closing")!.nama}.`);
   const rows = section.getByTestId("stage-normal");
@@ -70,10 +70,10 @@ test("tambah → naikkan → hapus stage dengan memindahkan kontak", async ({ pa
   expect(added.urutan).toBe(lastNormal.urutan + 1);
 
   // Nama yang sama ditolak.
-  await section.getByLabel("Nama stage baru").fill(stageName.toLowerCase());
+  await section.getByLabel("Nama stage baru", { exact: true }).fill(stageName.toLowerCase());
   await section.getByRole("button", { name: "Tambah stage" }).click();
   await expect(section.getByRole("status")).toContainText("sudah dipakai");
-  await section.getByLabel("Nama stage baru").fill("");
+  await section.getByLabel("Nama stage baru", { exact: true }).fill("");
 
   // Pipeline langsung menampilkan kolom baru (cache stage diinvalidasi).
   await page.goto(`/w/${WORKSPACE_SLUG}/pipeline`);
@@ -110,8 +110,8 @@ test("tambah → naikkan → hapus stage dengan memindahkan kontak", async ({ pa
   const { data: moved } = await admin.from("contacts").select("stage_id").eq("id", contact.id).single();
   expect(moved?.stage_id).toBe(target.id);
   const { data: history } = await admin.from("stage_history").select("ke_stage, oleh_user").eq("contact_id", contact.id).eq("ke_stage", target.id);
-  expect(history?.length).toBeGreaterThan(0);
-  expect(history!.every((h) => h.oleh_user !== null)).toBe(true);
+  // Baris pembuatan kontak (oleh sistem) juga ke stage ini; perpindahan oleh Owner tercatat dengan oleh_user.
+  expect(history?.some((h) => h.oleh_user !== null)).toBe(true);
 
   // Stage pertama: dialog memperingatkan stage masuk berikutnya (dibatalkan).
   await section.getByRole("button", { name: `Hapus ${normals[0]!.nama}` }).click();

@@ -87,7 +87,7 @@ export function StagesEditor({ slug, stages }: { slug: string; stages: Stage[] }
   const nameInput = (stage: Stage) => (
     <>
       <label className="sr-only" htmlFor={`stage-${stage.id}`}>
-        Nama stage {stage.nama}
+        Ganti nama stage {stage.nama}
       </label>
       <Input
         id={`stage-${stage.id}`}
