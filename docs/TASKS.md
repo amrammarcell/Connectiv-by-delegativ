@@ -77,6 +77,7 @@ Label: 👤 dikerjakan Anda (akun, akses, keputusan) · 🤖 dikerjakan Claude �
 - [x] 🤖 Assign kontak ke CS (Owner/Supervisor) di detail kontak dan header percakapan Inbox
 - [x] 🤖 Kanban drag & drop (`@dnd-kit/core`) + menu Pindah (aksesibel), riwayat stage otomatis, realtime antar user
 - [x] 🤖 Pengaturan → stage: ubah nama dan urutan (fungsi SQL `reorder_stages`, Closing/Lost selalu di akhir)
+- [x] 🤖 Pengaturan → stage: tambah (maks. 10 stage normal, nama unik) dan hapus stage normal dengan memindahkan kontaknya dalam satu transaksi (fungsi SQL `add_stage`/`delete_stage`, trigger `guard_stage_delete`: Closing/Lost dan stage normal terakhir tidak bisa dihapus)
 - [x] 🤖 Test: 9 test RLS catatan, urutan stage, assign
 - ✅ Kontak bisa dipindah antar stage, riwayat tercatat — **selesai** (diuji drag & drop di browser)
 

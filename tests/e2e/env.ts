@@ -148,3 +148,54 @@ export async function deleteTestNumbers(admin: Admin) {
   const { error } = await admin.from("wa_numbers").delete().eq("workspace_id", ws).like("label", `${E2E_PREFIX} %`);
   if (error) throw error;
 }
+
+// Stage uji (nama berawalan E2E-TEST) di workspace demo: hapus (kontak uji
+// harus sudah dihapus), lalu rapikan urutan stage asli kembali 1..n dengan
+// Closing dan Lost di akhir. Urutan relatif stage asli tidak berubah.
+export async function deleteTestStages(admin: Admin) {
+  const ws = await workspaceId(admin);
+  const { data: test, error } = await admin
+    .from("stages")
+    .select("id")
+    .eq("workspace_id", ws)
+    .like("nama", `${E2E_PREFIX} %`);
+  if (error) throw error;
+  if (!test.length) return;
+  const ids = test.map((s) => s.id);
+  // Kontak non-uji yang terlanjur dipindah ke stage uji dikembalikan ke stage pertama.
+  const { data: rest, error: restError } = await admin
+    .from("stages")
+    .select("id, urutan, tipe")
+    .eq("workspace_id", ws)
+    .not("id", "in", `(${ids.join(",")})`)
+    .order("urutan");
+  if (restError) throw restError;
+  const first = rest.find((s) => s.tipe === "normal");
+  if (first) {
+    const { error: moveError } = await admin.from("contacts").update({ stage_id: first.id }).in("stage_id", ids);
+    if (moveError) throw moveError;
+  }
+  const { error: deleteError } = await admin.from("stages").delete().in("id", ids);
+  if (deleteError) throw deleteError;
+  const rank = { normal: 0, closing: 1, lost: 2 } as const;
+  await restoreStageOrder(
+    admin,
+    [...rest].sort((a, b) => rank[a.tipe] - rank[b.tipe] || a.urutan - b.urutan).map((s, i) => ({ id: s.id, urutan: i + 1 })),
+  );
+}
+
+// Menulis urutan stage satu per satu (constraint unik urutan tidak bisa
+// ditunda lewat REST): pindah ke angka sementara dulu, lalu ke urutan akhir.
+export async function restoreStageOrder(admin: Admin, order: { id: string; urutan: number; nama?: string }[]) {
+  for (const [i, s] of order.entries()) {
+    const { error } = await admin.from("stages").update({ urutan: 1000 + i }).eq("id", s.id);
+    if (error) throw error;
+  }
+  for (const s of order) {
+    const { error } = await admin
+      .from("stages")
+      .update({ urutan: s.urutan, ...(s.nama ? { nama: s.nama } : {}) })
+      .eq("id", s.id);
+    if (error) throw error;
+  }
+}
