@@ -14,11 +14,13 @@ import { AssignSelect, StageSelect } from "@/components/contacts/contact-control
 import { CustomerBadge } from "@/components/deals/customer-badge";
 import { DealButtons } from "@/components/deals/deal-dialog";
 import type { Member, Stage } from "@/lib/workspace-data";
-import { numberChangeIndexes, numbersOwnedByOthers, type WaNumberInfo } from "@/lib/wa-numbers";
+import type { WaNumberInfo } from "@/lib/wa-numbers";
 import { NumberDot } from "./number-badge";
 import { MEDIA_TYPES, MessageMedia } from "./message-media";
 import { ResponseBadge } from "./response-badge";
 import { MESSAGE_COLUMNS, MESSAGE_PAGE_SIZE, type InboxContact, type InboxMessage } from "./types";
+
+export type OtherThread = { contactId: string; waNumberId: string | null; assignedTo: string | null };
 
 export function ConversationView({
   slug,
@@ -30,7 +32,7 @@ export function ConversationView({
   members,
   canAssign,
   numbers,
-  usedNumberIds,
+  otherThreads,
   adName,
   thresholds,
 }: {
@@ -44,8 +46,9 @@ export function ConversationView({
   canAssign: boolean;
   // Nomor WA workspace (urutan + warna tetap).
   numbers: WaNumberInfo[];
-  // Nomor yang pernah dipakai pesan kontak ini (hanya untuk Owner/Supervisor).
-  usedNumberIds: string[];
+  // Thread lain pelanggan yang sama (nomor HP sama, nomor sales lain).
+  // Hanya untuk Owner/Supervisor; kosong untuk CS.
+  otherThreads: OtherThread[];
   // Nama iklan (Meta → headline referral → id); null untuk organik.
   adName: string | null;
   thresholds: Thresholds;
@@ -188,14 +191,10 @@ export function ConversationView({
   const name = contact.nama ?? formatPhone(contact.nomor_hp);
   const numberById = useMemo(() => Object.fromEntries(numbers.map((n) => [n.id, n])), [numbers]);
   const viaNumber = contact.wa_number_id_terakhir ? numberById[contact.wa_number_id_terakhir] : undefined;
-  const numberChanges = useMemo(() => numberChangeIndexes(messages), [messages]);
-  // Pelanggan sama, nomor berbeda: nomor milik CS lain juga dihubungi.
-  const otherOwners = canAssign ? numbersOwnedByOthers(
-        [...usedNumberIds, ...messages.flatMap((m) => (m.wa_number_id ? [m.wa_number_id] : []))],
-        numbers,
-        contact.assigned_to,
-      ) : [];
-  const memberName = (id: string | null) => members.find((m) => m.id === id)?.nama ?? "CS lain";
+  // Satu thread = satu nomor sales. Pelanggan yang sama di nomor lain punya
+  // thread sendiri; Owner/Supervisor melihat tautannya.
+  const others = canAssign ? otherThreads : [];
+  const memberName = (id: string | null) => members.find((m) => m.id === id)?.nama ?? null;
 
   const currentStage = stages.find((s) => s.id === contact.stage_id);
   const status = responseStatus(contact, now, thresholds);
@@ -264,9 +263,9 @@ export function ConversationView({
           >
             {contact.sumber === "ctwa" ? `Iklan · ${adName ?? contact.ad_id ?? "—"}` : "Organik"}
           </span>
-          {otherOwners.length > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#fffaeb] px-2 py-0.5 text-xs font-semibold text-[#7a2e0e]">
-              <Users aria-hidden className="size-3" />+{otherOwners.length}
+          {others.length > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-secondary-foreground">
+              <Users aria-hidden className="size-3" />+{others.length}
             </span>
           )}
           <ChevronDown
@@ -297,28 +296,33 @@ export function ConversationView({
               <DealButtons slug={slug} contactId={contact.id} contactName={name} repeat={contact.jumlah_closing > 0} />
             )}
           </div>
-          {otherOwners.length > 0 && (
-            <p
-              role="note"
-              data-testid="other-number-notice"
-              className="flex w-full items-start gap-2 rounded-lg border border-[#fedf89] bg-[#fffaeb] px-3 py-2 text-[13px] text-[#7a2e0e] lg:basis-full"
+          {others.length > 0 && (
+            <nav
+              aria-label="Thread lain pelanggan ini"
+              data-testid="other-threads"
+              className="flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-muted-foreground lg:basis-full"
             >
-              <Users aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>
-                Pelanggan sama, nomor berbeda. Juga menghubungi{" "}
-                {otherOwners.map((n, i) => (
-                  <Fragment key={n.id}>
-                    {i > 0 && ", "}
-                    <span className="inline-flex items-center gap-1 font-semibold">
-                      <NumberDot color={n.color} />
-                      {n.label}
-                    </span>{" "}
-                    (CS {memberName(n.csPemilik)})
+              <Users aria-hidden className="size-3.5 shrink-0" />
+              <span>Juga chat dengan:</span>
+              {others.map((t, i) => {
+                const n = t.waNumberId ? numberById[t.waNumberId] : undefined;
+                const cs = memberName(t.assignedTo);
+                return (
+                  <Fragment key={t.contactId}>
+                    {i > 0 && <span aria-hidden>·</span>}
+                    <Link
+                      href={`/w/${slug}/inbox/${t.contactId}${listQuery}`}
+                      title={cs ? `CS ${cs}` : undefined}
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      {n && <NumberDot color={n.color} />}
+                      {n?.label ?? "Nomor lain"}
+                      {cs && <span className="font-normal text-muted-foreground">({cs})</span>}
+                    </Link>
                   </Fragment>
-                ))}
-                . Pindahkan lewat pilihan CS di atas jika perlu.
-              </span>
-            </p>
+                );
+              })}
+            </nav>
           )}
           {/* Kartu atribusi & waktu tanggapan (HP: di dalam panel; laptop: di bawah header). */}
           <InfoCards className="md:hidden" contact={contact} adName={adName} status={status} thresholds={thresholds} />
@@ -355,20 +359,11 @@ export function ConversationView({
         {messages.map((m, i) => {
           const out = m.arah === "keluar";
           const showDay = i === 0 || !isSameDay(messages[i - 1]!.dikirim_pada, m.dikirim_pada);
-          const changedTo = numberChanges.has(i) && m.wa_number_id ? numberById[m.wa_number_id] : undefined;
           return (
             <Fragment key={m.id}>
               {showDay && (
                 <div className="self-center rounded-full bg-border px-3 py-1 text-xs text-secondary-foreground" suppressHydrationWarning>
                   {formatDayLabel(m.dikirim_pada, new Date(now))}
-                </div>
-              )}
-              {changedTo && (
-                <div data-testid="number-divider" className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
-                  <span aria-hidden className="h-px flex-1 bg-border" />
-                  <NumberDot color={changedTo.color} />
-                  {out ? `Dikirim dari ${changedTo.label}` : `Masuk ke ${changedTo.label}`}
-                  <span aria-hidden className="h-px flex-1 bg-border" />
                 </div>
               )}
               <div className={cn("flex", out ? "justify-end" : "justify-start")}>

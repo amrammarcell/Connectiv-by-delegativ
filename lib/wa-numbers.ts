@@ -92,33 +92,6 @@ export function toNumberCounts(rows: { wa_number_id: string | null; belum_dibaca
   return counts;
 }
 
-// Indeks pesan tempat nomor WA berganti di satu percakapan (pesan bernomor
-// pertama ikut dihitung). Kosong jika percakapan hanya memakai satu nomor.
-export function numberChangeIndexes(messages: { wa_number_id: string | null }[]): Set<number> {
-  const result = new Set<number>();
-  const distinct = new Set(messages.map((m) => m.wa_number_id).filter(Boolean));
-  if (distinct.size < 2) return result;
-  let last: string | null = null;
-  messages.forEach((m, i) => {
-    if (m.wa_number_id && m.wa_number_id !== last) {
-      result.add(i);
-      last = m.wa_number_id;
-    }
-  });
-  return result;
-}
-
-// Nomor yang pernah dihubungi kontak tetapi milik CS lain (bukan CS yang
-// di-assign). Nomor tanpa CS pemilik diabaikan.
-export function numbersOwnedByOthers(
-  usedNumberIds: string[],
-  numbers: WaNumberInfo[],
-  assignedTo: string | null,
-): WaNumberInfo[] {
-  const used = new Set(usedNumberIds);
-  return numbers.filter((n) => used.has(n.id) && n.csPemilik !== null && n.csPemilik !== assignedTo);
-}
-
 export type NumberStatsRow = {
   wa_number_id: string | null;
   chat: number;

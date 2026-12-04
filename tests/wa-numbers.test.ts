@@ -4,10 +4,8 @@ import {
   NUMBER_PALETTE,
   defaultNumberTab,
   initialNumberTab,
-  numberChangeIndexes,
   numberColor,
   numberComparison,
-  numbersOwnedByOthers,
   toNumberCounts,
   withNumberColors,
 } from "@/lib/wa-numbers";
@@ -110,35 +108,6 @@ describe("jumlah per nomor", () => {
         { wa_number_id: null, belum_dibaca: 1 },
       ]),
     ).toEqual({ "": 3, n1: 2, n2: 0 });
-  });
-});
-
-describe("divider pergantian nomor", () => {
-  it("kosong jika hanya satu nomor", () => {
-    expect([...numberChangeIndexes([{ wa_number_id: "a" }, { wa_number_id: null }, { wa_number_id: "a" }])]).toEqual([]);
-  });
-
-  it("menandai pesan pertama dan setiap pergantian; pesan tanpa nomor dilewati", () => {
-    const idx = numberChangeIndexes([
-      { wa_number_id: null },
-      { wa_number_id: "a" },
-      { wa_number_id: "a" },
-      { wa_number_id: "b" },
-      { wa_number_id: null },
-      { wa_number_id: "b" },
-      { wa_number_id: "a" },
-    ]);
-    expect([...idx]).toEqual([1, 3, 6]);
-  });
-});
-
-describe("pelanggan sama, nomor berbeda", () => {
-  const numbers = withNumberColors([raw("n1", "2026-01-01", "cs-a"), raw("n2", "2026-02-01", "cs-b"), raw("n3", "2026-03-01")]);
-
-  it("hanya nomor milik CS lain yang pernah dihubungi", () => {
-    expect(numbersOwnedByOthers(["n1", "n2", "n3"], numbers, "cs-a").map((n) => n.id)).toEqual(["n2"]);
-    expect(numbersOwnedByOthers(["n1"], numbers, "cs-a")).toEqual([]);
-    expect(numbersOwnedByOthers(["n1", "n2"], numbers, null).map((n) => n.id)).toEqual(["n1", "n2"]);
   });
 });
 

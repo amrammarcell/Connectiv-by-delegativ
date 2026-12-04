@@ -35,7 +35,7 @@ async function Conversation({ params }: { params: Promise<{ slug: string; contac
     members,
     { data: contact, error },
     { data: latest, error: messagesError },
-    usedNumbers,
+    otherThreads,
   ] = await Promise.all([
     getInboxLookups(slug),
     getStages(slug),
@@ -59,11 +59,11 @@ async function Conversation({ params }: { params: Promise<{ slug: string; contac
       .limit(MESSAGE_PAGE_SIZE + 1)
       // media_status: kolom text dengan check constraint (generator tidak tahu nilainya).
       .overrideTypes<Pick<InboxMessage, "media_status">[]>(),
-    // Nomor yang pernah dipakai kontak ini, untuk peringatan "pelanggan sama,
-    // nomor berbeda" (hanya Owner/Supervisor, hanya jika ada >1 nomor).
+    // Thread lain dengan nomor HP yang sama ("Juga chat dengan: ..."). Hanya
+    // Owner/Supervisor; fungsi SQL juga menolak CS.
     canAssign
-      ? supabase.rpc("contact_wa_numbers", { ws: access.workspace.id, p_contact: contactId })
-      : Promise.resolve({ data: [] as { wa_number_id: string }[] }),
+      ? supabase.rpc("contact_other_threads", { ws: access.workspace.id, p_contact: contactId })
+      : Promise.resolve({ data: [] as { contact_id: string; wa_number_id: string | null; assigned_to: string | null }[] }),
   ]);
   if (error) throw new Error(`contacts: ${error.message}`);
   if (!contact) notFound();
@@ -83,7 +83,11 @@ async function Conversation({ params }: { params: Promise<{ slug: string; contac
       canAssign={canAssign}
       numbers={numberList}
       // Fungsi bisa belum ada (migrasi belum diterapkan): cukup kosong.
-      usedNumberIds={(usedNumbers.data ?? []).map((r) => r.wa_number_id)}
+      otherThreads={(otherThreads.data ?? []).map((t) => ({
+        contactId: t.contact_id,
+        waNumberId: t.wa_number_id,
+        assignedTo: t.assigned_to,
+      }))}
       adName={contact.sumber === "ctwa" ? adLabel(contact.ad_id, contact.referral_headline, adNames) : null}
       thresholds={thresholds}
     />
