@@ -1126,6 +1126,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_stage: { Args: { p_nama: string; ws: string }; Returns: string }
       attach_media_details: { Args: { p_items: Json }; Returns: number }
       can_view_contact: {
         Args: { assigned: string; ws: string }
@@ -1323,6 +1324,10 @@ export type Database = {
           perkiraan_baris: number
           total_bytes: number
         }[]
+      }
+      delete_stage: {
+        Args: { p_stage: string; p_target?: string; ws: string }
+        Returns: number
       }
       inbox_contacts: {
         Args: {
