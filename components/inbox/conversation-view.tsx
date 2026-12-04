@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Ban, History, Megaphone, Smartphone, Users } from "lucide-react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Ban, ChevronDown, History, Megaphone, Smartphone, Users } from "lucide-react";
 import { useNow } from "@/hooks/use-now";
 import { formatClock, formatDayLabel, formatPhone, initials, isSameDay } from "@/lib/format";
-import { responseStatus, type Thresholds } from "@/lib/response-time";
+import { responseStatus, type ResponseStatus, type Thresholds } from "@/lib/response-time";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeWithAuth } from "@/lib/supabase/realtime";
 import { cn } from "@/lib/utils";
@@ -54,6 +54,9 @@ export function ConversationView({
   const [messages, setMessages] = useState(initialMessages);
   const [hasOlder, setHasOlder] = useState(initialHasOlder);
   const [olderState, setOlderState] = useState<"idle" | "loading" | "error">("idle");
+  // HP: panel info & tindakan (stage, CS, deal, atribusi) tertutup secara default.
+  const [infoOpen, setInfoOpen] = useState(false);
+  const infoId = useId();
   const now = useNow();
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -194,23 +197,26 @@ export function ConversationView({
       ) : [];
   const memberName = (id: string | null) => members.find((m) => m.id === id)?.nama ?? "CS lain";
 
+  const currentStage = stages.find((s) => s.id === contact.stage_id);
+  const status = responseStatus(contact, now, thresholds);
+
   return (
     <section aria-label="Percakapan" className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-      <div className="flex flex-col gap-2.5 border-b bg-card px-3 py-2.5 sm:px-6 sm:py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-3">
-        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+      <div className="flex flex-col gap-1.5 border-b bg-card px-2 pt-1.5 pb-2 sm:px-6 md:gap-2.5 md:py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Link
             href={`/w/${slug}/inbox${listQuery}`}
             aria-label="Kembali ke daftar"
-            className="-ml-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted md:hidden"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted md:hidden"
           >
             <ArrowLeft aria-hidden className="size-5" />
           </Link>
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e0f2f1] text-[15px] font-bold text-primary sm:size-11">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#e0f2f1] text-[13px] font-bold text-primary md:size-11 md:text-[15px]">
             {initials(name)}
           </span>
           <div className="flex min-w-0 flex-col">
-            <h2 className="truncate text-base font-bold sm:text-[17px]">{name}</h2>
-            <span className="flex min-w-0 items-center gap-1 truncate text-[13px] text-muted-foreground">
+            <h2 className="truncate text-[15px] leading-tight font-bold md:text-[17px] md:leading-normal">{name}</h2>
+            <span className="flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground md:text-[13px]">
               {formatPhone(contact.nomor_hp)}
               {viaNumber && (
                 <>
@@ -220,88 +226,112 @@ export function ConversationView({
                 </>
               )}
             </span>
-            <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} className="mt-0.5" />
+            <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} className="mt-0.5 hidden md:inline-flex" />
           </div>
         </div>
-        {/* HP: kontrol dalam satu baris yang bisa digeser. */}
-        <div className="-mx-3 flex items-start gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
-          <StageSelect slug={slug} contactId={contact.id} value={contact.stage_id} stages={stages} />
-          <AssignSelect
-            slug={slug}
-            contactId={contact.id}
-            value={contact.assigned_to}
-            members={members}
-            canAssign={canAssign}
-            className="self-center"
-          />
-          <Link
-            href={`/w/${slug}/kontak/${contact.id}`}
-            className="inline-flex h-9 items-center rounded-lg border px-3 text-[13px] font-semibold whitespace-nowrap text-secondary-foreground hover:bg-muted"
-          >
-            Detail & catatan
-          </Link>
-          {stages.find((s) => s.id === contact.stage_id)?.tipe === "normal" && (
-            <DealButtons slug={slug} contactId={contact.id} contactName={name} repeat={contact.jumlah_closing > 0} />
-          )}
-        </div>
-        {otherOwners.length > 0 && (
-          <p
-            role="note"
-            data-testid="other-number-notice"
-            className="flex w-full items-start gap-2 rounded-lg border border-[#fedf89] bg-[#fffaeb] px-3 py-2 text-[13px] text-[#7a2e0e] lg:basis-full"
-          >
-            <Users aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <span>
-              Pelanggan sama, nomor berbeda. Juga menghubungi{" "}
-              {otherOwners.map((n, i) => (
-                <Fragment key={n.id}>
-                  {i > 0 && ", "}
-                  <span className="inline-flex items-center gap-1 font-semibold">
-                    <NumberDot color={n.color} />
-                    {n.label}
-                  </span>{" "}
-                  (CS {memberName(n.csPemilik)})
-                </Fragment>
-              ))}
-              . Pindahkan lewat pilihan CS di atas jika perlu.
+        {/* HP: ringkasan satu baris; ketuk untuk membuka info & tindakan. */}
+        <button
+          type="button"
+          aria-expanded={infoOpen}
+          aria-controls={infoId}
+          aria-label={infoOpen ? "Tutup info & tindakan" : "Buka info & tindakan"}
+          data-testid="conversation-info-toggle"
+          onClick={() => setInfoOpen((open) => !open)}
+          className="flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg px-1 text-left md:hidden"
+        >
+          {currentStage && (
+            <span
+              className={cn(
+                "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold",
+                currentStage.tipe === "closing"
+                  ? "bg-[#ecfdf3] text-[#05603a]"
+                  : currentStage.tipe === "lost"
+                    ? "bg-[#fef3f2] text-[#b42318]"
+                    : "bg-muted text-secondary-foreground",
+              )}
+            >
+              {currentStage.nama}
             </span>
-          </p>
-        )}
-      </div>
-
-      <div className="flex gap-3 overflow-x-auto px-3 pt-3 [scrollbar-width:none] sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:overflow-visible sm:px-6 sm:pt-4 [&>*]:shrink-0">
-        <div className="flex w-[80%] items-start gap-3 rounded-xl border bg-card px-3.5 py-3 sm:w-auto">
+          )}
+          <span suppressHydrationWarning className="shrink-0">
+            <ResponseBadge status={status} />
+          </span>
           <span
             className={cn(
-              "flex size-9 shrink-0 items-center justify-center rounded-[10px]",
+              "min-w-0 truncate rounded-full px-2 py-0.5 text-xs",
               contact.sumber === "ctwa" ? "bg-[#eef4ff] text-[#1d4b8f]" : "bg-muted text-muted-foreground",
             )}
           >
-            <Megaphone aria-hidden className="size-[18px]" />
+            {contact.sumber === "ctwa" ? `Iklan · ${adName ?? contact.ad_id ?? "—"}` : "Organik"}
           </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-xs text-muted-foreground">Atribusi (first-touch)</span>
-            <span className="text-sm font-semibold">{adName ?? "Organik / Tidak diketahui"}</span>
-            <span className="text-xs break-all text-muted-foreground">
-              {contact.sumber === "ctwa" ? `ID iklan ${contact.ad_id ?? "—"}` : "Chat ini tidak membawa data referral iklan."}
+          {otherOwners.length > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#fffaeb] px-2 py-0.5 text-xs font-semibold text-[#7a2e0e]">
+              <Users aria-hidden className="size-3" />+{otherOwners.length}
             </span>
+          )}
+          <ChevronDown
+            aria-hidden
+            className={cn("ml-auto size-4 shrink-0 text-muted-foreground transition-transform", infoOpen && "rotate-180")}
+          />
+        </button>
+        {/* HP: hanya tampil saat dibuka. Laptop: md:contents → anak-anaknya ikut tata letak header seperti biasa. */}
+        <div id={infoId} className={cn("max-h-[60dvh] flex-col gap-2.5 overflow-y-auto md:contents", infoOpen ? "flex" : "hidden")}>
+          <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} className="md:hidden" />
+          <div className="flex flex-wrap items-start gap-2">
+            <StageSelect slug={slug} contactId={contact.id} value={contact.stage_id} stages={stages} />
+            <AssignSelect
+              slug={slug}
+              contactId={contact.id}
+              value={contact.assigned_to}
+              members={members}
+              canAssign={canAssign}
+              className="self-center"
+            />
+            <Link
+              href={`/w/${slug}/kontak/${contact.id}`}
+              className="inline-flex h-9 items-center rounded-lg border px-3 text-[13px] font-semibold whitespace-nowrap text-secondary-foreground hover:bg-muted"
+            >
+              Detail & catatan
+            </Link>
+            {currentStage?.tipe === "normal" && (
+              <DealButtons slug={slug} contactId={contact.id} contactName={name} repeat={contact.jumlah_closing > 0} />
+            )}
           </div>
-        </div>
-        <div className="flex w-[64%] min-w-0 flex-col gap-1.5 rounded-xl border bg-card px-3.5 py-3 sm:w-auto">
-          <span className="text-xs text-muted-foreground">Waktu tanggapan</span>
-          <span suppressHydrationWarning className="min-w-0 [&>span]:whitespace-normal">
-            <ResponseBadge status={responseStatus(contact, now, thresholds)} long />
-          </span>
-          <span className="text-xs text-muted-foreground">
-            Batas: kuning {thresholds.kuning} mnt · merah {thresholds.merah} mnt
-          </span>
+          {otherOwners.length > 0 && (
+            <p
+              role="note"
+              data-testid="other-number-notice"
+              className="flex w-full items-start gap-2 rounded-lg border border-[#fedf89] bg-[#fffaeb] px-3 py-2 text-[13px] text-[#7a2e0e] lg:basis-full"
+            >
+              <Users aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span>
+                Pelanggan sama, nomor berbeda. Juga menghubungi{" "}
+                {otherOwners.map((n, i) => (
+                  <Fragment key={n.id}>
+                    {i > 0 && ", "}
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <NumberDot color={n.color} />
+                      {n.label}
+                    </span>{" "}
+                    (CS {memberName(n.csPemilik)})
+                  </Fragment>
+                ))}
+                . Pindahkan lewat pilihan CS di atas jika perlu.
+              </span>
+            </p>
+          )}
+          {/* Kartu atribusi & waktu tanggapan (HP: di dalam panel; laptop: di bawah header). */}
+          <InfoCards className="md:hidden" contact={contact} adName={adName} status={status} thresholds={thresholds} />
         </div>
       </div>
+
+      <InfoCards className="hidden px-6 pt-4 md:grid" contact={contact} adName={adName} status={status} thresholds={thresholds} />
 
       {/* overflow-wrap diwariskan ke gelembung: URL/kata panjang dipatahkan, tidak membuat gulir horizontal. */}
       <div
         ref={scrollRef}
-        className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto px-3 py-4 [overflow-wrap:anywhere] sm:px-6 sm:py-5"
+        data-testid="message-list"
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto px-3 py-3 [overflow-wrap:anywhere] sm:px-6 md:py-5"
       >
         {hasOlder && (
           <button
@@ -374,10 +404,58 @@ export function ConversationView({
         <div ref={bottomRef} />
       </div>
 
-      <div className="mx-4 mb-5 flex items-center gap-3 rounded-xl border border-dashed border-[#98a2b3] bg-card px-4 py-3 text-[13px] text-secondary-foreground sm:mx-6">
-        <Smartphone aria-hidden className="size-5 shrink-0" />
-        CS membalas dari aplikasi WhatsApp Business di HP. Balasannya otomatis muncul di sini.
+      <div className="mx-3 mb-2 flex items-center gap-2 rounded-lg border border-dashed border-[#98a2b3] bg-card px-3 py-1 text-xs text-secondary-foreground sm:mx-6 md:mb-5 md:gap-3 md:rounded-xl md:px-4 md:py-3 md:text-[13px]">
+        <Smartphone aria-hidden className="size-4 shrink-0 md:size-5" />
+        <span className="truncate md:hidden">Balas dari WhatsApp Business di HP · otomatis tampil di sini</span>
+        <span className="hidden md:inline">CS membalas dari aplikasi WhatsApp Business di HP. Balasannya otomatis muncul di sini.</span>
       </div>
     </section>
+  );
+}
+
+// Atribusi first-touch + waktu tanggapan. Laptop: dua kartu di bawah header.
+// HP: bertumpuk di dalam panel info.
+function InfoCards({
+  contact,
+  adName,
+  status,
+  thresholds,
+  className,
+}: {
+  contact: InboxContact;
+  adName: string | null;
+  status: ResponseStatus | null;
+  thresholds: Thresholds;
+  className?: string;
+}) {
+  return (
+    <div className={cn("grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-3", className)}>
+      <div className="flex items-start gap-3 rounded-xl border bg-card px-3.5 py-3">
+        <span
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-[10px]",
+            contact.sumber === "ctwa" ? "bg-[#eef4ff] text-[#1d4b8f]" : "bg-muted text-muted-foreground",
+          )}
+        >
+          <Megaphone aria-hidden className="size-[18px]" />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-xs text-muted-foreground">Atribusi (first-touch)</span>
+          <span className="text-sm font-semibold">{adName ?? "Organik / Tidak diketahui"}</span>
+          <span className="text-xs break-all text-muted-foreground">
+            {contact.sumber === "ctwa" ? `ID iklan ${contact.ad_id ?? "—"}` : "Chat ini tidak membawa data referral iklan."}
+          </span>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5 rounded-xl border bg-card px-3.5 py-3">
+        <span className="text-xs text-muted-foreground">Waktu tanggapan</span>
+        <span suppressHydrationWarning className="min-w-0 [&>span]:whitespace-normal">
+          <ResponseBadge status={status} long />
+        </span>
+        <span className="text-xs text-muted-foreground">
+          Batas: kuning {thresholds.kuning} mnt · merah {thresholds.merah} mnt
+        </span>
+      </div>
+    </div>
   );
 }
