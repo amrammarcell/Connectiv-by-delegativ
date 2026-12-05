@@ -141,7 +141,7 @@ erDiagram
 | ➕`profiles` | id (= `auth.users.id`), email, nama, ➕is_super_admin | pengganti tabel `users` karena auth dikelola Supabase |
 | `memberships` | user_id, workspace_id, peran (`owner`/`supervisor`/`cs`) | PK gabungan |
 | `wa_numbers` | id, workspace_id, phone_number_id (**unik global**), waba_id, label, nomor_tampil, ➕cs_pemilik (→ profiles), status, terakhir_terima_pesan, ➕tersambung_pada, ➕sync_kontak_pada, ➕sync_riwayat_pada | `phone_number_id` dari webhook menentukan workspace; `cs_pemilik` dipakai auto-assign |
-| `contacts` | id, workspace_id, nomor_hp (E.164), nama, assigned_to, stage_id, ad_id, ctwa_clid, ➕referral_headline, ➕referral_source_url, sumber (`ctwa`/`organik`), pesan_terakhir_pada, ➕pesan_terakhir_cuplikan, arah_pesan_terakhir, menunggu_balasan_sejak, ➕wa_number_id_terakhir, dibuat_pada | **unik (workspace_id, nomor_hp)** |
+| `contacts` | id, workspace_id, nomor_hp (E.164), ➕wa_number_id (→ wa_numbers), nama, assigned_to, stage_id, ad_id, ctwa_clid, ➕referral_headline, ➕referral_source_url, sumber (`ctwa`/`organik`), pesan_terakhir_pada, ➕pesan_terakhir_cuplikan, arah_pesan_terakhir, menunggu_balasan_sejak, ➕wa_number_id_terakhir, dibuat_pada | satu baris = satu **thread**, yaitu satu percakapan antara nomor HP pelanggan dan satu nomor sales: **unik (workspace_id, nomor_hp, wa_number_id) NULLS NOT DISTINCT** |
 | `messages` | id, workspace_id, contact_id, wa_number_id, wa_message_id (**unik**), arah (`masuk`/`keluar`), tipe, isi, ➕media_path, ➕media_mime, ➕dari_history, dikirim_pada | `media_path` = path di Storage, bukan URL Meta |
 | `stages` | id, workspace_id, nama, urutan, tipe (`normal`/`closing`/`lost`) | dibuat otomatis saat workspace dibuat |
 | `stage_history` | id, contact_id, dari_stage, ke_stage, oleh_user, pada | ditulis oleh trigger saat `stage_id` berubah |
@@ -159,7 +159,7 @@ erDiagram
 
 **Repeat order:** `contacts.jumlah_closing` / `total_closing` (trigger `deals_sync_contact_closing`) = closing yang tidak dibatalkan, untuk badge "Pelanggan lama". Baru vs ulang tidak disimpan: closing pertama yang tidak dibatalkan per kontak (urut `pada`, `id`) = baru, sesudahnya = ulang (`orderKinds` di `lib/deals.ts`, sama dengan SQL).
 
-**Keputusan model yang perlu dikonfirmasi:** pipeline berbasis **kontak** (satu kontak = satu kartu). Kontak yang sudah Closing/Lost lalu chat lagi akan **dibuka ulang ke stage "Baru"**, sementara riwayatnya tetap di `deals` dan `stage_history`. Kalau klien pilot banyak repeat order, kita pertimbangkan pipeline berbasis deal sebelum Sprint 4.
+**Keputusan model yang perlu dikonfirmasi:** pipeline berbasis **kontak** (satu kontak = satu kartu; sejak migrasi `20261205100000` satu kontak = satu thread per nomor sales, jadi pelanggan yang chat ke dua nomor punya dua kartu). Kontak yang sudah Closing/Lost lalu chat lagi akan **dibuka ulang ke stage "Baru"**, sementara riwayatnya tetap di `deals` dan `stage_history`. Kalau klien pilot banyak repeat order, kita pertimbangkan pipeline berbasis deal sebelum Sprint 4.
 
 ---
 
@@ -245,7 +245,7 @@ type NormalizedEvent =
 | Pesan masuk, `menunggu_balasan_sejak` kosong | isi dengan `sentAt` (kecuali `fromHistory` dan lebih tua dari 7 hari) |
 | Pesan keluar (echo CS) | kosongkan `menunggu_balasan_sejak` |
 | Selalu | perbarui `pesan_terakhir_pada`, `arah_pesan_terakhir`, cuplikan **hanya jika `sentAt` lebih baru** (aman untuk history yang datang tidak urut) |
-| Kontak di stage Closing/Lost menerima pesan masuk baru (bukan history) | buka ulang ke "Baru" (lihat keputusan §4) |
+| Kontak di stage Closing/Lost menerima pesan masuk baru (bukan history) | buka ulang ke "Baru" (lihat keputusan §4). Hanya thread nomor yang dichat lagi; thread nomor lain tidak tersentuh |
 | `wa_numbers.terakhir_terima_pesan` | diperbarui setiap event, dasar status koneksi |
 | Kontak baru dan nomor penerima punya `cs_pemilik` | `contacts.assigned_to = cs_pemilik` |
 | Pesan `edit` | isi pesan asli diganti, `diedit_pada` diisi (edit yang lebih lama dari edit terakhir diabaikan; pesan yang sudah ditarik tidak bisa diedit) |
@@ -254,12 +254,13 @@ type NormalizedEvent =
 
 ### Banyak nomor dalam satu workspace
 
-Satu Inbox gabungan (satu kontak per pelanggan, unik per `workspace_id, nomor_hp`), dengan penanda per nomor (`lib/wa-numbers.ts`):
+Satu Inbox gabungan, tetapi **satu percakapan per (nomor HP pelanggan, nomor sales)** — lihat `contacts` di §4: unik `(workspace_id, nomor_hp, wa_number_id)`. Satu pelanggan yang chat ke dua nomor sales punya dua thread, masing-masing dengan stage, assign, dan atribusi iklan sendiri, jadi dua sales tidak saling mengambil percakapan. Penanda per nomor ada di `lib/wa-numbers.ts`:
 
 - Warna tetap per nomor dari urutan `tersambung_pada, id` (palet 8 warna, kontras AA); nomor baru tidak menggeser warna nomor lama. Dipakai di tab, badge baris Inbox, header percakapan, kartu Pipeline, dan dashboard.
-- Tab nomor di atas daftar Inbox (hanya jika > 1 nomor) menulis filter `nomor` di URL (= `wa_number_id_terakhir`); jumlah belum dibaca per nomor dari fungsi SQL `inbox_number_summary` (security invoker). Pilihan terakhir disimpan per user di localStorage; default Owner/Supervisor "Semua nomor", CS nomor miliknya jika tepat satu (`cs_pemilik`).
-- Percakapan: divider "Masuk ke / Dikirim dari <nomor>" saat `messages.wa_number_id` berganti; peringatan "Pelanggan sama, nomor berbeda" untuk Owner/Supervisor bila kontak pernah memakai nomor milik CS lain (`contact_wa_numbers`). Tidak ada assign ulang otomatis.
-- Dashboard: tabel perbandingan per nomor/sales (`dashboard_numbers`: kohort kontak, median respon, closing tanpa deal batal, revenue).
+- Tab nomor di atas daftar Inbox (hanya jika > 1 nomor) menulis filter `nomor` di URL (= `wa_number_id_terakhir`, sama dengan `wa_number_id` untuk thread yang dibuat setelah migrasi `20261205100000`); jumlah belum dibaca per nomor dari fungsi SQL `inbox_number_summary` (security invoker). Pilihan terakhir disimpan per user di localStorage; default Owner/Supervisor "Semua nomor", CS nomor miliknya jika tepat satu (`cs_pemilik`).
+- Percakapan: tidak ada lagi divider per nomor (semua pesan satu thread memakai nomor yang sama). Untuk Owner/Supervisor/Super Admin ada daftar tautan "Juga chat dengan" ke thread lain dengan nomor HP sama (fungsi SQL `contact_other_threads`); CS tidak melihatnya. Tidak ada assign ulang otomatis.
+- Dashboard: tabel perbandingan per nomor/sales (`dashboard_numbers`: kohort kontak, median respon, closing tanpa deal batal, revenue). Karena satu pelanggan bisa jadi beberapa thread, "Chat masuk" didampingi **pelanggan unik** (nomor HP berbeda, fungsi SQL `dashboard_unique_customers`).
+- Data lama dipecah sekali oleh migrasi `20261205110000_split_multi_number_contacts` (idempoten). Kontak yang punya deal atau catatan internal **tidak** dipecah dan dilaporkan oleh fungsi itu, supaya riwayat closing dan catatan tidak terbelah; kontak seperti ini tetap memegang pesan dari beberapa nomor.
 
 ---
 
