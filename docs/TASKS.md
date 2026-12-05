@@ -44,18 +44,21 @@ Label: 👤 dikerjakan Anda (akun, akses, keputusan) · 🤖 dikerjakan Claude �
 - [x] 🤖 Proses setelah simpan dengan `after()`; `npm run webhook:reprocess` untuk yang tertunda
 - [x] 🤖 Adapter Meta → `NormalizedMessage` (+ 7 test fixture)
 - [x] 🤖 Processor: routing workspace, upsert kontak, insert pesan idempoten, kolom denormalisasi, atribusi first-touch, auto-assign `cs_pemilik`, buka ulang Closing/Lost (+ 13 test integrasi)
-- [ ] 🤖 Unduh media ke Storage privat + signed URL (butuh token permanen: system user / business token)
-- [ ] 🤖 Cron retry webhook gagal (Vercel Hobby hanya cron harian; pertimbangkan Supabase pg_cron)
+- [x] 🤖 Unduh media ke Storage privat + signed URL (selesai di jalur 2: `lib/whatsapp/media.ts`, bucket `media`, `/api/media/[id]`)
+- [x] 🤖 Cron retry webhook gagal (selesai di jalur 1: `/api/cron/daily` memproses ulang webhook tertunda, maks. 5 percobaan untuk media)
 - [x] 🤖 Admin: tambah nomor WA manual (untuk uji), status koneksi
 - [x] 👤 Buat app "Connectiv" di Meta for Developers, sambungkan nomor tes gratis ke webhook (chat asli masuk 18 Nov 2026)
 - [x] 👤 Pasang `WHATSAPP_APP_SECRET` di Vercel supaya signature webhook diverifikasi
 
 ## Sprint 2b — Nomor WhatsApp per sales (setelah App Review lolos)
-- [ ] 🤖 Migrasi: `wa_numbers.cs_pemilik`, `tersambung_pada`, `sync_kontak_pada`, `sync_riwayat_pada`; token bisnis tersimpan terenkripsi
-- [ ] 🤖 Pengaturan → Nomor WhatsApp: daftar nomor, label, CS pemilik, status, pesan terakhir, peringatan 14 hari
-- [ ] 🤖 Tombol "Tambah nomor": Facebook JS SDK + Embedded Signup (Coexistence), tangkap `FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING`
-- [ ] 🤖 Server: tukar `code` → business token, `POST /<WABA_ID>/subscribed_apps`, simpan nomor
-- [ ] 🤖 Sync kontak lalu riwayat (`/<PHONE_NUMBER_ID>/smb_app_data`) otomatis dalam 24 jam, dengan status di UI
+
+Kode 🤖 selesai (migrasi `20261128120000_tech_provider_onboarding.sql`), aktif setelah env Meta diisi dan App Review lolos — lihat jalur 3 di `docs/ROADMAP.md` dan `docs/TECH-PROVIDER.md` Tahap 4.
+
+- [x] 🤖 Migrasi: `wa_numbers.cs_pemilik`, `tersambung_pada`, `sync_kontak_pada`, `sync_riwayat_pada`; token bisnis tersimpan terenkripsi (`wa_business_tokens.token_terenkripsi`, hanya `service_role`)
+- [x] 🤖 Pengaturan → Nomor WhatsApp: daftar nomor, label, CS pemilik, status, pesan terakhir, peringatan 14 hari (`app/(app)/w/[slug]/pengaturan/nomor-whatsapp/`)
+- [x] 🤖 Tombol "Tambah nomor": Facebook JS SDK + Embedded Signup (Coexistence), tangkap `FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING` (`lib/whatsapp/embedded-signup.ts`, di balik feature flag)
+- [x] 🤖 Server: tukar `code` → business token, `POST /<WABA_ID>/subscribed_apps`, simpan nomor (`lib/whatsapp/onboarding.ts`)
+- [x] 🤖 Sync kontak lalu riwayat (`/<PHONE_NUMBER_ID>/smb_app_data`) otomatis dalam 24 jam, dengan status di UI (tombol Coba lagi + cron harian)
 - ✅ Owner menambah nomor sales sendiri dari dashboard, chat-nya masuk dan langsung di-assign ke sales tersebut
 - ✅ Chat di nomor internal muncul di database, tanpa duplikat
 
@@ -65,8 +68,8 @@ Label: 👤 dikerjakan Anda (akun, akses, keputusan) · 🤖 dikerjakan Claude �
 - [x] 🤖 Realtime: pesan baru dan urutan daftar tanpa refresh
 - [x] 🤖 F4a: status "Menunggu sejak / Dibalas X lalu", warna batas waktu, timer 30 detik
 - [x] 🤖 Filter: Semua / Belum dibalas (urut paling lama) / Dari iklan, nomor WA
-- [ ] 🤖 Filter lanjutan: CS, stage, iklan tertentu, rentang tanggal
-- [ ] 🤖 Tampilan mobile: sidebar jadi menu ringkas supaya inbox langsung terlihat
+- [x] 🤖 Filter lanjutan: CS, stage, iklan tertentu, rentang tanggal (selesai di jalur 4: filter ada di URL, `lib/inbox-filters.ts`)
+- [x] 🤖 Tampilan mobile: sidebar jadi menu ringkas supaya inbox langsung terlihat (selesai di jalur 4)
 - [x] 🤖 Pengaturan → batas waktu kuning/merah
 - ✅ Chat muncul di dashboard tanpa refresh, lengkap dengan status waktu tanggapan — **selesai** (diuji dengan chat asli + simulasi realtime)
 
@@ -88,7 +91,7 @@ Label: 👤 dikerjakan Anda (akun, akses, keputusan) · 🤖 dikerjakan Claude �
 - [x] 🤖 Tombol Tandai Closing/Lost di header percakapan Inbox dan detail kontak; riwayat deal di detail kontak
 - [x] 🤖 Total nilai Closing di kolom pipeline
 - [x] 🤖 Badge iklan asal di inbox, kontak, kanban; "Organik / Tidak diketahui"
-- [ ] 🤖 Nama iklan dari Meta (tabel `ads`) menggantikan headline referral setelah sync Sprint 6
+- [x] 🤖 Nama iklan dari Meta (tabel `ads`) menggantikan headline referral setelah sync Sprint 6 (selesai di jalur 4: `workspace_ad_names`, dipakai di Inbox, Kontak, Pipeline)
 - ✅ Kontak dari iklan menampilkan nama iklannya, Closing/Lost tersimpan dengan data wajib — **selesai**
 
 ## Sprint 6 — Sinkronisasi Meta Ads + dashboard
@@ -98,13 +101,13 @@ Label: 👤 dikerjakan Anda (akun, akses, keputusan) · 🤖 dikerjakan Claude �
 - [x] 🤖 Fungsi SQL dashboard: iklan, funnel, alasan lost, waktu respon (median, P90, per CS)
 - [x] 🤖 Halaman dashboard: KPI, tabel per iklan (urutkan), insight chat murah, funnel, alasan Lost, waktu respon, rentang 7/30 hari/bulan ini
 - [x] 🤖 Test: 15 test (perhitungan, parsing Meta, fungsi SQL dengan data uji, RLS)
-- [ ] 🤖 Filter dashboard per nomor WA (fungsi sudah mendukung, UI belum)
+- [x] 🤖 Filter dashboard per nomor WA dan per CS (selesai di jalur 4; spend iklan tidak dipecah per filter)
 - ✅ Biaya per closing per iklan tampil — **selesai di kode**; menunggu token Meta Ads untuk data spend asli
 
 ## Sprint 7 — Uji internal & onboarding pilot
 - [ ] 👤 Perjanjian pilot + persetujuan pemrosesan data (UU PDP)
-- [ ] 🤖 Project `connectiv-prod`, env produksi, `admin_access_log`
-- [ ] 🤖 Uji end-to-end di nomor internal 1 minggu, hitung tingkat mirror ≥ 99%
+- [ ] 👤🤖 Project `connectiv-prod` + env produksi (butuh Amram; `admin_access_log` sendiri sudah selesai di jalur 5, tampil di `/admin/log-akses`)
+- [ ] 🤖 Uji end-to-end di nomor internal 1 minggu, hitung tingkat mirror ≥ 99% (angkanya sudah dihitung di `/admin/metrik`, tinggal dijalankan satu minggu)
 - [ ] 🤖 Perbaikan bug, review keamanan mandiri (checklist PRD §6)
 - [ ] 👤 Onboarding nomor klien pilot + briefing CS & supervisor
 - ✅ Pilot dimulai
