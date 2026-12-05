@@ -116,38 +116,39 @@ declare
   v_skipped jsonb := '[]'::jsonb;
 begin
   -- Kontak tanpa nomor sales tetapi punya pesan bernomor (mis. dibuat kode
-  -- lama setelah 20261205100000 diisi): isi dengan aturan yang sama.
-  update public.contacts c
-  set wa_number_id = coalesce(
-    (
-      select m.wa_number_id
-      from public.messages m
-      join public.wa_numbers n on n.id = m.wa_number_id
-      where m.contact_id = c.id and c.assigned_to is not null and n.cs_pemilik = c.assigned_to
-      order by m.dikirim_pada, m.id
-      limit 1
-    ),
-    (
-      select m.wa_number_id
-      from public.messages m
-      where m.contact_id = c.id and m.wa_number_id is not null
-      order by m.dikirim_pada, m.id
-      limit 1
-    )
+  -- lama setelah 20261205100000 diisi): isi dengan aturan yang sama. Jika
+  -- thread untuk nomor itu sudah ada, kontak tetap tanpa nomor dan pesannya
+  -- dipindah ke thread tersebut di bawah.
+  with kandidat as (
+    select c.id, c.workspace_id, c.nomor_hp, coalesce(
+      (
+        select m.wa_number_id
+        from public.messages m
+        join public.wa_numbers n on n.id = m.wa_number_id
+        where m.contact_id = c.id and c.assigned_to is not null and n.cs_pemilik = c.assigned_to
+        order by m.dikirim_pada, m.id
+        limit 1
+      ),
+      (
+        select m.wa_number_id
+        from public.messages m
+        where m.contact_id = c.id and m.wa_number_id is not null
+        order by m.dikirim_pada, m.id
+        limit 1
+      )
+    ) as nomor
+    from public.contacts c
+    where c.wa_number_id is null
+      and (p_workspace is null or c.workspace_id = p_workspace)
   )
-  where c.wa_number_id is null
-    and (p_workspace is null or c.workspace_id = p_workspace)
-    and exists (select 1 from public.messages m where m.contact_id = c.id and m.wa_number_id is not null)
-    -- Jangan bentrok dengan thread yang sudah ada untuk nomor itu; kontak
-    -- seperti ini tetap tanpa nomor dan pesannya dipindah di bawah.
+  update public.contacts c
+  set wa_number_id = k.nomor
+  from kandidat k
+  where c.id = k.id
+    and k.nomor is not null
     and not exists (
       select 1 from public.contacts o
-      where o.workspace_id = c.workspace_id and o.nomor_hp = c.nomor_hp and o.id <> c.id
-        and o.wa_number_id = (
-          select m.wa_number_id from public.messages m
-          where m.contact_id = c.id and m.wa_number_id is not null
-          order by m.dikirim_pada, m.id limit 1
-        )
+      where o.workspace_id = k.workspace_id and o.nomor_hp = k.nomor_hp and o.wa_number_id = k.nomor
     );
 
   for v_contact in
