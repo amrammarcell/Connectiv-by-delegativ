@@ -40,7 +40,11 @@ describe.skipIf(!supabaseEnabled)("thread per nomor: pemisahan, RLS, juga chat d
   const P_A = "6281200000701";
   const P_B = "6281200000702";
   const P_C = "6281200000703";
-  const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+  // Satu titik waktu acuan: `referral_pada` kontak harus sama persis dengan
+  // `dikirim_pada` pesan pembawa iklan (ingest_message menyimpan nilai yang
+  // sama), jadi dua pemanggilan dengan menit yang sama wajib identik.
+  const now = Date.now();
+  const minutesAgo = (m: number) => new Date(now - m * 60_000).toISOString();
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
   let seq = 0;
 

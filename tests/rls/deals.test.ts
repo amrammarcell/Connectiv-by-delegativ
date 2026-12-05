@@ -20,11 +20,13 @@ describe.skipIf(!supabaseEnabled)("Closing / Lost", { timeout: 60_000 }, () => {
       ...extra,
     });
 
-  async function newContact(phone: string, assigned: TestUser) {
+  // Thread = (nomor HP pelanggan, nomor sales), jadi kontak uji yang akan
+  // menerima pesan lewat `ingest_message` harus memakai nomor sales itu.
+  async function newContact(phone: string, assigned: TestUser, waNumberId: string | null = null) {
     const { data: stage } = await ctx.admin.from("stages").select("id").eq("workspace_id", ws).eq("urutan", 1).single();
     const { data, error } = await ctx.admin
       .from("contacts")
-      .insert({ workspace_id: ws, nomor_hp: phone, assigned_to: assigned.id, stage_id: stage!.id })
+      .insert({ workspace_id: ws, nomor_hp: phone, assigned_to: assigned.id, stage_id: stage!.id, wa_number_id: waNumberId })
       .select("id")
       .single();
     if (error) throw error;
@@ -94,14 +96,14 @@ describe.skipIf(!supabaseEnabled)("Closing / Lost", { timeout: 60_000 }, () => {
   });
 
   it("kontak yang sudah Closing dan chat lagi dibuka ulang, deal lama tetap tersimpan", async () => {
-    const id = await newContact("6281200000305", cs1);
-    await close(cs1, id, "closing", { p_nilai: 200_000 });
     const { data: number, error } = await ctx.admin
       .from("wa_numbers")
       .insert({ workspace_id: ws, phone_number_id: `deals-${ctx.run}`, waba_id: "uji", label: "Uji" })
-      .select("phone_number_id")
+      .select("id, phone_number_id")
       .single();
     if (error) throw error;
+    const id = await newContact("6281200000305", cs1, number.id);
+    await close(cs1, id, "closing", { p_nilai: 200_000 });
     await ctx.admin.rpc("ingest_message", {
       p_phone_number_id: number.phone_number_id,
       p_wa_message_id: `wamid.deals.${ctx.run}`,
