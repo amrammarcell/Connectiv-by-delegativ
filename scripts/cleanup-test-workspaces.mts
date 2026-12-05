@@ -11,7 +11,29 @@
 import { createClient } from "@supabase/supabase-js";
 
 // Prefix dari createTestContext(...) dan tests/rls/workspace-isolation.test.ts.
-const PREFIXES = ["retensi", "reads", "dash", "deals", "rls-media", "ops", "pipeline", "policy", "batch", "ingest", "rls"];
+// Tambahkan prefix baru di sini setiap kali ada file test dengan
+// createTestContext("<prefix>") baru, kalau tidak sisanya menumpuk di project
+// Supabase dan akun QA bisa melihat workspace uji.
+const PREFIXES = [
+  "adacc",
+  "batch",
+  "dash",
+  "dealfix",
+  "deals",
+  "ingest",
+  "multinum",
+  "ops",
+  "pipecol",
+  "pipeline",
+  "policy",
+  "reads",
+  "retensi",
+  "rls-media",
+  "rls",
+  "stagead",
+  "thread",
+  "tpn",
+];
 
 const prefixPattern = PREFIXES.map((p) => p.replace(/[-]/g, "\\-")).join("|");
 const SLUG_RE = new RegExp(`^(?:${prefixPattern})-[a-z0-9-]+-([0-9a-f]{8})$`);
