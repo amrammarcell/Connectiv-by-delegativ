@@ -1,19 +1,134 @@
 // Perhitungan dashboard (murni, tanpa akses data) supaya mudah dites.
 
-export const RANGES = { "7": "7 hari", "30": "30 hari", bulan: "Bulan ini" } as const;
+export const RANGES = {
+  "hari-ini": "Hari ini",
+  kemarin: "Kemarin",
+  "7": "7 hari",
+  "30": "30 hari",
+  "90": "90 hari",
+  bulan: "Bulan ini",
+  "bulan-lalu": "Bulan lalu",
+} as const;
 export type RangeKey = keyof typeof RANGES;
+// Urutan tampil (kunci angka di objek JS selalu diurutkan lebih dulu).
+export const RANGE_ORDER: RangeKey[] = ["hari-ini", "kemarin", "7", "30", "90", "bulan", "bulan-lalu"];
+export const DEFAULT_RANGE: RangeKey = "30";
+// Rentang kustom paling panjang (inklusif), cukup untuk satu tahun kabisat.
+export const MAX_RANGE_DAYS = 366;
 
 export function parseRange(value: string | string[] | undefined): RangeKey {
-  return typeof value === "string" && value in RANGES ? (value as RangeKey) : "30";
+  return typeof value === "string" && Object.hasOwn(RANGES, value) ? (value as RangeKey) : DEFAULT_RANGE;
+}
+
+// Tanggal hari ini (YYYY-MM-DD) menurut Asia/Jakarta.
+export function todayJakarta(now: Date = new Date()): string {
+  return now.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+}
+
+// Aritmetika tanggal kalender murni (tanpa jam/zona waktu) lewat UTC.
+const toUtc = (ymd: string) => Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
+const fromUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const addDays = (ymd: string, days: number) => fromUtc(toUtc(ymd) + days * 86_400_000);
+// Jumlah hari inklusif: dari = sampai → 1.
+export const spanDays = (dari: string, sampai: string) => Math.round((toUtc(sampai) - toUtc(dari)) / 86_400_000) + 1;
+
+// YYYY-MM-DD yang benar-benar ada di kalender (tolak 2026-02-30, 2026-13-01).
+export function isValidDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  return year >= 2000 && year <= 2100 && fromUtc(toUtc(value)) === value;
 }
 
 // Tanggal YYYY-MM-DD menurut Asia/Jakarta.
 export function dateRange(key: RangeKey, now: Date = new Date()): { dari: string; sampai: string } {
-  const fmt = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-  const sampai = fmt(now);
-  if (key === "bulan") return { dari: `${sampai.slice(0, 8)}01`, sampai };
-  const days = Number(key);
-  return { dari: fmt(new Date(now.getTime() - (days - 1) * 24 * 60 * 60 * 1000)), sampai };
+  const today = todayJakarta(now);
+  const monthStart = `${today.slice(0, 8)}01`;
+  switch (key) {
+    case "hari-ini":
+      return { dari: today, sampai: today };
+    case "kemarin": {
+      const kemarin = addDays(today, -1);
+      return { dari: kemarin, sampai: kemarin };
+    }
+    case "bulan":
+      return { dari: monthStart, sampai: today };
+    case "bulan-lalu": {
+      const lastDay = addDays(monthStart, -1);
+      return { dari: `${lastDay.slice(0, 8)}01`, sampai: lastDay };
+    }
+    default:
+      return { dari: addDays(today, -(Number(key) - 1)), sampai: today };
+  }
+}
+
+export type ResolvedRange = {
+  // null = rentang kustom (?dari=&sampai=).
+  preset: RangeKey | null;
+  dari: string;
+  sampai: string;
+  // Pesan ramah jika parameter URL disesuaikan atau diabaikan.
+  notice: string | null;
+};
+
+// Rentang dashboard dari URL. `dari`/`sampai` (kustom) menang atas `rentang`
+// (preset). Parameter kustom yang tidak valid kembali ke 30 hari; tanggal
+// akhir di masa depan dipotong ke hari ini; rentang > 366 hari dipotong ke
+// 366 hari terakhir sampai tanggal akhir.
+export function resolveRange(
+  query: { rentang?: string | string[]; dari?: string | string[]; sampai?: string | string[] },
+  now: Date = new Date(),
+): ResolvedRange {
+  const preset = (key: RangeKey, notice: string | null = null): ResolvedRange => ({ preset: key, ...dateRange(key, now), notice });
+  if (query.dari === undefined && query.sampai === undefined) return preset(parseRange(query.rentang));
+
+  const fallback = `menampilkan ${RANGES[DEFAULT_RANGE]} terakhir`;
+  const today = todayJakarta(now);
+  const dari = query.dari;
+  const sampaiRaw = query.sampai === undefined || query.sampai === "" ? today : query.sampai;
+  if (!isValidDate(dari) || !isValidDate(sampaiRaw)) return preset(DEFAULT_RANGE, `Tanggal di tautan tidak valid, ${fallback}.`);
+  if (dari > today) return preset(DEFAULT_RANGE, `Tanggal mulai belum terjadi, ${fallback}.`);
+  if (sampaiRaw < dari) return preset(DEFAULT_RANGE, `Tanggal akhir sebelum tanggal mulai, ${fallback}.`);
+
+  const notices: string[] = [];
+  let sampai = sampaiRaw;
+  if (sampai > today) {
+    sampai = today;
+    notices.push("Tanggal akhir dipotong ke hari ini.");
+  }
+  let start = dari;
+  if (spanDays(start, sampai) > MAX_RANGE_DAYS) {
+    start = addDays(sampai, -(MAX_RANGE_DAYS - 1));
+    notices.push(`Rentang maksimal ${MAX_RANGE_DAYS} hari, jadi yang ditampilkan ${MAX_RANGE_DAYS} hari sampai tanggal akhir.`);
+  }
+  return { preset: null, dari: start, sampai, notice: notices.length ? notices.join(" ") : null };
+}
+
+// Parameter URL rentang (untuk link dan form filter).
+export function rangeParams(range: Pick<ResolvedRange, "preset" | "dari" | "sampai">): Record<string, string> {
+  return range.preset ? { rentang: range.preset } : { dari: range.dari, sampai: range.sampai };
+}
+
+const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+// "19 Des 2026", "1–30 Nov 2026", "28 Okt – 3 Nov 2026", "28 Des 2025 – 3 Jan 2026".
+export function formatRangeLabel(dari: string, sampai: string): string {
+  const parts = (ymd: string) => ({ y: ymd.slice(0, 4), m: BULAN[Number(ymd.slice(5, 7)) - 1], d: String(Number(ymd.slice(8, 10))) });
+  const a = parts(dari);
+  const b = parts(sampai);
+  if (dari === sampai) return `${a.d} ${a.m} ${a.y}`;
+  if (a.y !== b.y) return `${a.d} ${a.m} ${a.y} – ${b.d} ${b.m} ${b.y}`;
+  if (a.m !== b.m) return `${a.d} ${a.m} – ${b.d} ${b.m} ${b.y}`;
+  return `${a.d}–${b.d} ${b.m} ${b.y}`;
+}
+
+// Validasi isian picker (klien). null = boleh diterapkan.
+export function validateCustomRange(dari: string, sampai: string, today: string): string | null {
+  if (!isValidDate(dari) || !isValidDate(sampai)) return "Isi tanggal mulai dan tanggal akhir.";
+  if (sampai < dari) return "Tanggal akhir tidak boleh sebelum tanggal mulai.";
+  if (dari > today) return "Tanggal mulai tidak boleh setelah hari ini.";
+  if (spanDays(dari, sampai > today ? today : sampai) > MAX_RANGE_DAYS)
+    return `Rentang maksimal ${MAX_RANGE_DAYS} hari. Persempit tanggalnya, ya.`;
+  return null;
 }
 
 export type AdRow = {

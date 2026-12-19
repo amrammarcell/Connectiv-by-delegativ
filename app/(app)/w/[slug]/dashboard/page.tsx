@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CalendarDays, Lightbulb } from "lucide-react";
 import { AdsTable } from "@/components/dashboard/ads-table";
+import { CustomRange } from "@/components/dashboard/custom-range";
 import { NumberComparisonTable } from "@/components/dashboard/number-comparison";
 import { FilterForm } from "@/components/filter-form";
 import { DashboardSkeleton } from "@/components/states";
@@ -11,10 +12,13 @@ import { logPageVisit } from "@/lib/activity";
 import { requireWorkspace } from "@/lib/auth";
 import {
   cheapChatInsight,
-  dateRange,
-  parseRange,
+  formatRangeLabel,
   parseRevenueMode,
+  RANGE_ORDER,
   RANGES,
+  rangeParams,
+  resolveRange,
+  todayJakarta,
   summarize,
   summarizeOrders,
   withMetrics,
@@ -65,31 +69,36 @@ async function DashboardContent({
   // Metrik pilot: Owner/Supervisor membuka dashboard ≥ 3x per minggu.
   logPageVisit(access.user.id, access.workspace.id, "dashboard");
 
-  const range = parseRange(query.rentang);
+  const now = new Date();
+  const range = resolveRange(query, now);
+  const { dari, sampai } = range;
   const revenueMode = parseRevenueMode(query.revenue);
-  const { dari, sampai } = dateRange(range);
   const ws = access.workspace.id;
   const members = await getMembers(slug);
   const nomor = typeof query.nomor === "string" && numbers[query.nomor] ? query.nomor : "";
   const cs = typeof query.cs === "string" && members.some((m) => m.id === query.cs) ? query.cs : "";
   const filter = { ws, dari, sampai, p_wa_number: nomor || null, p_cs: cs || null };
   const supabase = await createClient();
-  const [ads, orders, funnel, lost, response, accounts] = await Promise.all([
+  const [ads, orders, funnel, lost, response, accounts, firstSpend] = await Promise.all([
     supabase.rpc("dashboard_ads_v3", filter),
     supabase.rpc("dashboard_orders", filter),
     supabase.rpc("dashboard_funnel_v2", filter),
     supabase.rpc("dashboard_lost_reasons_v2", filter),
     supabase.rpc("dashboard_response_v2", filter),
     supabase.from("ad_accounts").select("status_sync, terakhir_sync_pada").eq("workspace_id", ws),
+    // Tanggal spend paling awal yang tersinkron (untuk petunjuk rentang lama).
+    supabase.from("ad_insights_daily").select("tanggal").eq("workspace_id", ws).order("tanggal").limit(1),
   ]);
   for (const r of [ads, orders, funnel, lost, response]) if (r.error) throw new Error(`dashboard: ${r.error.message}`);
-  const linkQuery = (rentang: string, mode = revenueMode) => {
-    const params = new URLSearchParams({ rentang });
-    if (nomor) params.set("nomor", nomor);
-    if (cs) params.set("cs", cs);
-    if (mode === "kohort") params.set("revenue", "kohort");
-    return `/w/${slug}/dashboard?${params}`;
-  };
+  const firstSpendDate = firstSpend.data?.[0]?.tanggal ?? null;
+  // Filter selain rentang; ikut di link rentang dan form tanggal kustom.
+  const keep = (mode = revenueMode): Record<string, string> => ({
+    ...(nomor ? { nomor } : {}),
+    ...(cs ? { cs } : {}),
+    ...(mode === "kohort" ? { revenue: "kohort" } : {}),
+  });
+  const linkQuery = (r: Parameters<typeof rangeParams>[0], mode = revenueMode) =>
+    `/w/${slug}/dashboard?${new URLSearchParams({ ...rangeParams(r), ...keep(mode) })}`;
   const filtered = Boolean(nomor || cs);
   const funnelData = funnel.data ?? [];
   const lostData = lost.data ?? [];
@@ -148,24 +157,35 @@ async function DashboardContent({
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Rentang tanggal" className="flex flex-wrap gap-2">
-          {(Object.keys(RANGES) as (keyof typeof RANGES)[]).map((key) => (
+        <nav aria-label="Rentang tanggal" className="relative flex flex-wrap gap-2">
+          {RANGE_ORDER.map((key) => (
             <Link
               key={key}
-              href={linkQuery(key)}
-              aria-current={range === key ? "page" : undefined}
+              href={linkQuery({ preset: key, dari, sampai })}
+              aria-current={range.preset === key ? "page" : undefined}
               className={cn(
                 "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold",
-                range === key ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-secondary-foreground",
+                range.preset === key ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-secondary-foreground",
               )}
             >
-              {range === key && <CalendarDays aria-hidden className="size-3.5" />}
+              {range.preset === key && <CalendarDays aria-hidden className="size-3.5" />}
               {RANGES[key]}
             </Link>
           ))}
+          <CustomRange
+            key={`${dari}-${sampai}`}
+            action={`/w/${slug}/dashboard`}
+            active={range.preset === null}
+            dari={dari}
+            sampai={sampai}
+            today={todayJakarta(now)}
+            keep={keep()}
+          />
         </nav>
         <FilterForm key={`${nomor}-${cs}`} action={`/w/${slug}/dashboard`} className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-          <input type="hidden" name="rentang" value={range} />
+          {Object.entries(rangeParams(range)).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
           {revenueMode === "kohort" && <input type="hidden" name="revenue" value="kohort" />}
           {Object.keys(numbers).length > 1 && (
             <select name="nomor" aria-label="Filter nomor WhatsApp" defaultValue={nomor} className="h-9 min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm">
@@ -218,12 +238,28 @@ async function DashboardContent({
           ))}
         </nav>
         <p className="text-[13px] text-muted-foreground">
-          {dari} s/d {sampai} ·{" "}
+          <span data-testid="rentang-aktif" className="font-semibold text-foreground">
+            {formatRangeLabel(dari, sampai)}
+          </span>{" "}
+          ·{" "}
           {lastSync
             ? `spend disinkronkan ${new Date(lastSync).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })}`
             : "spend iklan belum tersambung"}
         </p>
       </div>
+
+      {range.notice && (
+        <p role="status" className="rounded-xl border border-[#fedf89] bg-[#fffaeb] px-4 py-3 text-[13px] text-[#7a2e0e]">
+          {range.notice}
+        </p>
+      )}
+
+      {firstSpendDate && dari < firstSpendDate && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Data spend iklan baru tersedia sejak {formatRangeLabel(firstSpendDate, firstSpendDate)}, jadi spend, biaya per closing, dan
+          ROAS untuk awal periode ini mungkin belum lengkap.
+        </p>
+      )}
 
       {filtered && (
         <p className="rounded-xl border border-dashed bg-card px-4 py-3 text-[13px] text-secondary-foreground">
