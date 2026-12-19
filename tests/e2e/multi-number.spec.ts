@@ -140,8 +140,30 @@ test.describe("satu thread per nomor sales", () => {
     await expect(list.getByRole("link", { name: new RegExp(twinDemo.nama) })).toHaveCount(2);
   });
 
+  test("Pipeline Owner: satu kartu per pelanggan dengan chip setiap sales, tombol memindahkan thread utama", async ({ page }) => {
+    await page.goto(`/w/${WORKSPACE_SLUG}/pipeline`);
+    await expect(page.getByRole("heading", { name: "Pipeline", level: 1 })).toBeVisible();
+    const card = page.getByTestId("pipeline-card").filter({ hasText: twinDemo.nama });
+    await expect(card).toHaveCount(1);
+    const chips = card.getByTestId("thread-chip");
+    await expect(chips).toHaveCount(2);
+    await expect(chips.filter({ hasText: demoNumber.label })).toHaveCount(1);
+    await expect(chips.filter({ hasText: E2E_NUMBER_LABEL })).toHaveCount(1);
+    // Thread utama = pesan terbaru di stage yang sama (thread nomor E2E dibuat belakangan).
+    await expect(card.getByTestId("primary-thread-note")).toHaveText(`Pindahkan thread ${E2E_NUMBER_LABEL}`);
+    await expect(card.getByRole("button", { name: new RegExp(`^Seret thread ${E2E_NUMBER_LABEL}`) })).toBeVisible();
+  });
+
   test.describe("CS", () => {
     test.use({ storageState: authFile("cs") });
+
+    test("Pipeline CS: hanya kartu threadnya sendiri, tanpa chip sales lain", async ({ page }) => {
+      await page.goto(`/w/${WORKSPACE_SLUG}/pipeline`);
+      const card = page.getByTestId("pipeline-card").filter({ hasText: twinE2e.nama });
+      await expect(card).toHaveCount(1);
+      await expect(card).toHaveAttribute("data-threads", "1");
+      await expect(card.getByTestId("thread-chip")).toHaveCount(0);
+    });
 
     test("CS hanya melihat threadnya dan tidak melihat thread CS lain", async ({ page }) => {
       await page.goto(`/w/${WORKSPACE_SLUG}/inbox/${twinE2e.id}`);

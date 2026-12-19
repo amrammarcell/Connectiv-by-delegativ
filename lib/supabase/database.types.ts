@@ -1503,6 +1503,67 @@ export type Database = {
           total: number
         }[]
       }
+      pipeline_customers: {
+        Args: {
+          p_batas?: number
+          p_cs?: string
+          p_ids?: string[]
+          p_kursor_id?: string
+          p_kursor_waktu?: string
+          p_stage?: string
+          p_tanpa_riwayat?: boolean
+          p_wa_number?: string
+          ws: string
+        }
+        Returns: {
+          ad_id: string
+          arah_pesan_terakhir: Database["public"]["Enums"]["arah_pesan"]
+          assigned_to: string
+          id: string
+          jumlah_closing: number
+          menunggu_balasan_sejak: string
+          nama: string
+          nomor_hp: string
+          pesan_terakhir_cuplikan: string
+          pesan_terakhir_pada: string
+          referral_headline: string
+          stage_id: string
+          sumber: string
+          total_closing: number
+          threads: Json
+          urut: string
+          wa_number_id_terakhir: string
+          workspace_id: string
+        }[]
+      }
+      pipeline_customer_counts: {
+        Args: {
+          p_cs?: string
+          p_tanpa_riwayat?: boolean
+          p_wa_number?: string
+          ws: string
+        }
+        Returns: {
+          nilai: number
+          riwayat: number
+          stage_id: string
+          total: number
+        }[]
+      }
+      pipeline_customer_groups: {
+        Args: { p_cs?: string; p_wa_number?: string; ws: string }
+        Returns: {
+          aktivitas: string
+          ids: string[]
+          jumlah_closing: number
+          kunci: string
+          stage_id: string
+          threads: Json
+          tipe: Database["public"]["Enums"]["tipe_stage"]
+          total_closing: number
+          utama: string
+        }[]
+      }
       pilot_metrics: {
         Args: { dari: string; sampai: string; ws: string }
         Returns: Json

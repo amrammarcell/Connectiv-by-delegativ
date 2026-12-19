@@ -26,6 +26,8 @@ import { useNow } from "@/hooks/use-now";
 import { ALASAN_LABEL, formatRupiah, latestDealByContact, type Deal, type DealStatus } from "@/lib/deals";
 import { formatPhone, initials } from "@/lib/format";
 import {
+  applyThreadChange,
+  cardForThread,
   cardsForStage,
   cursorFrom,
   cursorsFromInitial,
@@ -38,6 +40,7 @@ import {
   type PipelineContact,
   type PipelineCounts,
   type PipelineFilters,
+  type PipelineThread,
 } from "@/lib/pipeline";
 import { closedContactIds, fetchCards, fetchCardsByIds, fetchCounts, fetchDeals } from "@/lib/pipeline-data";
 import { responseStatus, type Thresholds } from "@/lib/response-time";
@@ -98,7 +101,7 @@ export function PipelineBoard({
   const [filters, setFilters] = useState<PipelineFilters>(DEFAULT_FILTERS);
   const [loadingStage, setLoadingStage] = useState<string | null>(null);
   const [reloading, setReloading] = useState(false);
-  const [dealTarget, setDealTarget] = useState<{ contact: InboxContact; kind: DealStatus } | null>(null);
+  const [dealTarget, setDealTarget] = useState<{ contact: PipelineContact; kind: DealStatus } | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [, startTransition] = useTransition();
@@ -116,6 +119,10 @@ export function PipelineBoard({
   const normalStages = stages.filter((s) => s.tipe === "normal");
   const firstStageId = normalStages[0]?.id;
   const activeContact = activeId ? contacts.find((c) => c.id === activeId) : undefined;
+  const threadLabel = (t: Pick<PipelineThread, "wa_number_id" | "assigned_to">) =>
+    (t.wa_number_id ? numberById[t.wa_number_id]?.label : undefined) ??
+    (t.assigned_to ? memberName[t.assigned_to] : undefined) ??
+    "Nomor lain";
 
   // Nilai terbaru untuk callback realtime (langganan dibuat sekali per workspace).
   const live = useRef({ filters, contacts, closedStages, dealByContact });
@@ -187,14 +194,45 @@ export function PipelineBoard({
             (payload) => {
               if (payload.eventType === "DELETE") {
                 const id = (payload.old as { id: string }).id;
-                setContacts((current) => current.filter((c) => c.id !== id));
-                schedule();
+                const card = cardForThread(live.current.contacts, id);
+                setContacts((current) =>
+                  current
+                    .filter((c) => c.id !== id)
+                    .map((c) => (c.threads.some((t) => t.id === id) ? { ...c, threads: c.threads.filter((t) => t.id !== id) } : c)),
+                );
+                // Thread lain pelanggan itu mungkin menjadi kartu sendiri.
+                schedule(card && card.id !== id ? card.id : undefined);
+                for (const t of card?.threads ?? []) if (t.id !== id) pending.current.add(t.id);
                 return;
               }
               const row = payload.new as RealtimeContact;
               const { filters: f, contacts: loaded, closedStages: closed, dealByContact: latest } = live.current;
-              if (!loaded.some((c) => c.id === row.id)) {
+              const card = cardForThread(loaded, row.id);
+              if (!card) {
                 // Belum termuat: chat baru, kontak dipindah ke sini, atau impor riwayat.
+                schedule(row.id);
+                return;
+              }
+              if (card.threads.length > 1) {
+                // Kartu pelanggan dengan beberapa thread: chip langsung diperbarui,
+                // lalu kartunya dimuat ulang (thread utama dan kolom bisa berganti).
+                setContacts((current) =>
+                  current.map((c) =>
+                    c.id === card.id
+                      ? {
+                          ...applyThreadChange(c, row.id, { stage_id: row.stage_id, assigned_to: row.assigned_to }),
+                          ...(row.id === c.id
+                            ? {
+                                pesan_terakhir_pada: row.pesan_terakhir_pada,
+                                pesan_terakhir_cuplikan: row.pesan_terakhir_cuplikan,
+                                arah_pesan_terakhir: row.arah_pesan_terakhir,
+                                menunggu_balasan_sejak: row.menunggu_balasan_sejak,
+                              }
+                            : {}),
+                        }
+                      : c,
+                  ),
+                );
                 schedule(row.id);
                 return;
               }
@@ -286,8 +324,12 @@ export function PipelineBoard({
     }
     const previous = contact.stage_id;
     const name = contact.nama ?? formatPhone(contact.nomor_hp);
+    const multi = contact.threads.length > 1;
     const urut = sortKey(contact, false);
-    setContacts((current) => current.map((c) => (c.id === contact.id ? { ...c, stage_id: stageId, urut } : c)));
+    // Hanya thread utama kartu yang dipindah.
+    setContacts((current) =>
+      current.map((c) => (c.id === contact.id ? { ...applyThreadChange(c, contact.id, { stage_id: stageId }), urut } : c)),
+    );
     setCounts((current) => shiftCount(current, previous, stageId));
     startTransition(async () => {
       const result = await moveContactStage(slug, contact.id, stageId);
@@ -296,7 +338,14 @@ export function PipelineBoard({
         setCounts((current) => (previous ? shiftCount(current, stageId, previous) : current));
         setMessage({ tone: "error", text: result.error });
       } else {
-        setMessage({ tone: "ok", text: `${name} dipindah ke ${target.nama}.` });
+        setMessage({
+          tone: "ok",
+          text: multi
+            ? `Thread ${threadLabel(contact.threads[0]!)} untuk ${name} dipindah ke ${target.nama}.`
+            : `${name} dipindah ke ${target.nama}.`,
+        });
+        // Kartu pelanggan: thread utama dan kolom dihitung ulang di server.
+        if (multi) schedule(contact.id);
       }
     });
   }
@@ -430,6 +479,12 @@ export function PipelineBoard({
                       assignee={c.assigned_to ? memberName[c.assigned_to] : undefined}
                       adName={adLabel(c.ad_id, c.referral_headline, adNames)}
                       number={c.wa_number_id_terakhir ? numberById[c.wa_number_id_terakhir] : undefined}
+                      threads={c.threads.map((t) => ({
+                        id: t.id,
+                        label: threadLabel(t),
+                        color: t.wa_number_id ? numberById[t.wa_number_id]?.color : undefined,
+                        stage: t.stage_id ? stageById[t.stage_id]?.nama : undefined,
+                      }))}
                       status={stage.tipe === "normal" ? responseStatus(c, now, thresholds) : null}
                       nextStage={position >= 0 ? normalStages[position + 1] : undefined}
                       onMove={(stageId) => move(c, stageId)}
@@ -463,7 +518,13 @@ export function PipelineBoard({
       <DealDialog
         slug={slug}
         contactId={dealTarget?.contact.id ?? ""}
-        contactName={dealTarget ? (dealTarget.contact.nama ?? formatPhone(dealTarget.contact.nomor_hp)) : ""}
+        contactName={
+          dealTarget
+            ? `${dealTarget.contact.nama ?? formatPhone(dealTarget.contact.nomor_hp)}${
+                dealTarget.contact.threads.length > 1 ? ` · thread ${threadLabel(dealTarget.contact.threads[0]!)}` : ""
+              }`
+            : ""
+        }
         kind={dealTarget?.kind ?? null}
         repeat={(dealTarget?.contact.jumlah_closing ?? 0) > 0}
         onOpenChange={(open) => !open && setDealTarget(null)}
@@ -524,6 +585,7 @@ function ContactCard({
   assignee,
   adName,
   number,
+  threads,
   status,
   nextStage,
   onMove,
@@ -536,6 +598,8 @@ function ContactCard({
   assignee: string | undefined;
   adName: string;
   number: WaNumberInfo | undefined;
+  // Semua thread pelanggan; yang pertama = thread utama (yang dipindah).
+  threads: { id: string; label: string; color: number | undefined; stage: string | undefined }[];
   status: ReturnType<typeof responseStatus>;
   nextStage: Stage | undefined;
   onMove: (stageId: string) => void;
@@ -544,8 +608,12 @@ function ContactCard({
   const active = stage.tipe === "normal";
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: contact.id, disabled: !active });
   const name = contact.nama ?? formatPhone(contact.nomor_hp);
+  const multi = threads.length > 1;
+  const primary = threads[0];
   return (
     <article
+      data-testid="pipeline-card"
+      data-threads={threads.length}
       ref={setNodeRef}
       className={cn(
         "flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]",
@@ -556,7 +624,7 @@ function ContactCard({
         {active && (
           <button
             type="button"
-            aria-label={`Seret ${name}`}
+            aria-label={multi && primary ? `Seret thread ${primary.label} (${name})` : `Seret ${name}`}
             className="-ml-1 flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
             {...attributes}
             {...listeners}
@@ -579,7 +647,20 @@ function ContactCard({
       </div>
       <SourceBadge sumber={contact.sumber} label={adName} />
       <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} />
-      {number && <NumberBadge number={number} className="w-fit" />}
+      {multi ? (
+        <ul aria-label="Sales yang menangani" className="flex flex-col gap-1">
+          {threads.map((t, i) => (
+            <li key={t.id} data-testid="thread-chip" className="flex min-w-0 items-center gap-1.5 text-xs">
+              {t.color !== undefined ? <NumberDot color={t.color} /> : <span aria-hidden className="size-2 shrink-0 rounded-full bg-border" />}
+              <Link href={`/w/${slug}/inbox/${t.id}`} className={cn("min-w-0 truncate hover:underline", i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                {t.label} · {t.stage ?? "—"}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        number && <NumberBadge number={number} className="w-fit" />
+      )}
       {status?.waiting && (
         <span suppressHydrationWarning>
           <ResponseBadge status={status} />
@@ -593,6 +674,11 @@ function ContactCard({
       ) : null}
       {active && (
         <div className="flex flex-wrap gap-1.5 border-t pt-2">
+          {multi && primary && (
+            <span data-testid="primary-thread-note" className="w-full text-[11px] text-muted-foreground">
+              Pindahkan thread {primary.label}
+            </span>
+          )}
           {nextStage && (
             <button
               type="button"
