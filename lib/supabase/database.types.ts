@@ -1564,6 +1564,20 @@ export type Database = {
           utama: string
         }[]
       }
+      pipeline_customer_multi: {
+        Args: { p_cs?: string; p_ids?: string[]; p_wa_number?: string; ws: string }
+        Returns: {
+          aktivitas: string
+          ids: string[]
+          jumlah_closing: number
+          kunci: string
+          stage_id: string
+          threads: Json
+          tipe: Database["public"]["Enums"]["tipe_stage"]
+          total_closing: number
+          utama: string
+        }[]
+      }
       pilot_metrics: {
         Args: { dari: string; sampai: string; ws: string }
         Returns: Json
