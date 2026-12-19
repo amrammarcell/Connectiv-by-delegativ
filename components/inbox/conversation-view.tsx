@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Ban, ChevronDown, History, Megaphone, Smartphone, Users } from "lucide-react";
+import { ArrowLeft, Ban, ChevronDown, History, Megaphone, Smartphone, StickyNote, Users } from "lucide-react";
 import { useNow } from "@/hooks/use-now";
+import { noteCountLabel, type ContactNote } from "@/lib/contact-notes";
 import { formatClock, formatDayLabel, formatPhone, initials, isSameDay } from "@/lib/format";
 import { responseStatus, type ResponseStatus, type Thresholds } from "@/lib/response-time";
 import { createClient } from "@/lib/supabase/client";
@@ -15,12 +16,14 @@ import { CustomerBadge } from "@/components/deals/customer-badge";
 import { DealButtons } from "@/components/deals/deal-dialog";
 import type { Member, Stage } from "@/lib/workspace-data";
 import type { WaNumberInfo } from "@/lib/wa-numbers";
+import { ConversationNotes, useContactNotes } from "./conversation-notes";
 import { NumberDot } from "./number-badge";
 import { MEDIA_TYPES, MessageMedia } from "./message-media";
 import { ResponseBadge } from "./response-badge";
 import { MESSAGE_COLUMNS, MESSAGE_PAGE_SIZE, type InboxContact, type InboxMessage } from "./types";
 
-export type OtherThread = { contactId: string; waNumberId: string | null; assignedTo: string | null };
+// notes: jumlah catatan internal di thread itu.
+export type OtherThread = { contactId: string; waNumberId: string | null; assignedTo: string | null; notes: number };
 
 export function ConversationView({
   slug,
@@ -33,6 +36,9 @@ export function ConversationView({
   canAssign,
   numbers,
   otherThreads,
+  initialNotes,
+  people,
+  isOwner,
   adName,
   thresholds,
 }: {
@@ -49,6 +55,11 @@ export function ConversationView({
   // Thread lain pelanggan yang sama (nomor HP sama, nomor sales lain).
   // Hanya untuk Owner/Supervisor; kosong untuk CS.
   otherThreads: OtherThread[];
+  // Catatan internal thread ini (terbaru dulu) dan nama penulisnya.
+  initialNotes: ContactNote[];
+  people: Record<string, string>;
+  // Owner boleh menghapus catatan siapa pun.
+  isOwner: boolean;
   // Nama iklan (Meta → headline referral → id); null untuk organik.
   adName: string | null;
   thresholds: Thresholds;
@@ -68,6 +79,8 @@ export function ConversationView({
   const searchParams = useSearchParams();
   const listQuery = searchParams.size ? `?${searchParams.toString()}` : "";
   const supabase = useMemo(() => createClient(), []);
+  const { notes, added: noteAdded, removed: noteRemoved } = useContactNotes(initialContact.id, initialNotes);
+  const notesLabel = noteCountLabel(notes.length);
 
   // Catat "sudah dibaca" saat percakapan dibuka, saat pesan masuk baru
   // diterima sementara tab terlihat, dan saat tab kembali terlihat.
@@ -268,6 +281,15 @@ export function ConversationView({
               <Users aria-hidden className="size-3" />+{others.length}
             </span>
           )}
+          {notesLabel && (
+            <span
+              data-testid="notes-count"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#fffaeb] px-2 py-0.5 text-xs font-semibold text-[#93370d]"
+            >
+              <StickyNote aria-hidden className="size-3" />
+              {notesLabel}
+            </span>
+          )}
           <ChevronDown
             aria-hidden
             className={cn("ml-auto size-4 shrink-0 text-muted-foreground transition-transform", infoOpen && "rotate-180")}
@@ -319,11 +341,34 @@ export function ConversationView({
                       {n?.label ?? "Nomor lain"}
                       {cs && <span className="font-normal text-muted-foreground">({cs})</span>}
                     </Link>
+                    {t.notes > 0 && (
+                      <Link
+                        href={`/w/${slug}/kontak/${t.contactId}`}
+                        data-testid="other-thread-notes"
+                        aria-label={`Catatan di thread ${n?.label ?? "nomor lain"}: ${t.notes}`}
+                        className="inline-flex items-center gap-0.5 rounded-full bg-[#fffaeb] px-1.5 text-xs font-semibold text-[#93370d] hover:underline"
+                      >
+                        <StickyNote aria-hidden className="size-3" />
+                        {t.notes}
+                      </Link>
+                    )}
                   </Fragment>
                 );
               })}
             </nav>
           )}
+          {/* Catatan internal thread ini: HP di dalam panel, laptop sebaris penuh di header. */}
+          <ConversationNotes
+            className="w-full lg:basis-full"
+            slug={slug}
+            contactId={contact.id}
+            notes={notes}
+            onAdded={noteAdded}
+            onRemoved={noteRemoved}
+            people={people}
+            currentUserId={userId}
+            isOwner={isOwner}
+          />
           {/* Kartu atribusi & waktu tanggapan (HP: di dalam panel; laptop: di bawah header). */}
           <InfoCards className="md:hidden" contact={contact} adName={adName} status={status} thresholds={thresholds} />
         </div>
