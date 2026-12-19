@@ -163,7 +163,9 @@ describe.skipIf(!supabaseEnabled)("pipeline per pelanggan", { timeout: 90_000 },
       expect(byPhone["6281200000803"]!.stage_id).toBe(lost);
       expect(byPhone["6281200000803"]!.threads).toHaveLength(2);
       expect(byPhone["6281200000805"]).toBeUndefined();
-      expect(byPhone["6281200000806"]).toMatchObject({ id: t.p6a, stage_id: baru });
+      // Stage sama: thread dengan pesan terbaru (Rizal) jadi utama.
+      expect(byPhone["6281200000806"]).toMatchObject({ id: t.p6r, stage_id: baru });
+      expect(byPhone["6281200000806"]!.threads).toHaveLength(2);
     }
   });
 

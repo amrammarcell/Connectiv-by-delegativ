@@ -294,14 +294,12 @@ async function DashboardContent({
             className={cn("flex min-w-0 flex-col gap-1 rounded-2xl px-3 py-3 sm:px-4 sm:py-3.5", t.highlight ? "bg-sidebar text-white" : "border bg-card")}
           >
             <span className={cn("text-xs font-semibold", t.highlight ? "text-[#9de5d9]" : "text-muted-foreground")}>{t.label}</span>
-            <span className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-xl font-bold tracking-tight sm:text-2xl">{t.value}</span>
-              {"extra" in t && t.extra && (
-                <span data-testid="unique-customers" className="text-xs font-semibold text-secondary-foreground">
-                  {t.extra}
-                </span>
-              )}
-            </span>
+            <span className="text-xl font-bold tracking-tight sm:text-2xl">{t.value}</span>
+            {"extra" in t && t.extra && (
+              <span data-testid="unique-customers" className="text-xs font-semibold text-secondary-foreground">
+                {t.extra}
+              </span>
+            )}
             <span className={cn("text-xs", t.highlight ? "text-sidebar-foreground" : "text-muted-foreground")}>{t.sub}</span>
           </div>
         ))}
