@@ -97,7 +97,7 @@ export function MessageMedia({ message }: { message: MediaMessage }) {
               className="max-h-72 w-auto max-w-full object-contain"
             />
           </DialogTrigger>
-          <DialogContent className="max-w-[calc(100%-2rem)] bg-black/90 p-2 sm:max-w-4xl">
+          <DialogContent layout="center" className="max-w-[calc(100%-2rem)] bg-black/90 p-2 sm:max-w-4xl">
             <DialogTitle className="sr-only">Gambar dari chat</DialogTitle>
             {/* eslint-disable-next-line @next/next/no-img-element -- signed URL privat */}
             <img src={src} alt="Gambar dari chat" className="max-h-[85vh] w-full object-contain" />

@@ -15,12 +15,12 @@ export function RouteError({ error, retry, title = "Halaman gagal dimuat" }: { e
   const digest = error instanceof Error && "digest" in error ? String((error as Error & { digest?: string }).digest ?? "") : "";
 
   return (
-    <div role="alert" className="m-3 flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-10 text-center sm:m-7">
-      <span className="flex size-11 items-center justify-center rounded-full bg-[#fef3f2] text-[#b42318]">
+    <div role="alert" className="m-3 flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-10 text-center sm:m-7">
+      <span className="flex size-11 items-center justify-center rounded-full bg-destructive-soft text-destructive">
         <TriangleAlert aria-hidden className="size-5" />
       </span>
       <div className="flex flex-col gap-1">
-        <p className="text-sm font-semibold">{title}</p>
+        <p className="text-[15px] font-semibold">{title}</p>
         <p className="max-w-sm text-[13px] text-muted-foreground">
           Biasanya karena koneksi terputus sebentar. Coba lagi; jika masih gagal, hubungi admin Delegativ
           {digest ? ` dan sebutkan kode ${digest}` : ""}.
@@ -30,7 +30,7 @@ export function RouteError({ error, retry, title = "Halaman gagal dimuat" }: { e
         <button
           type="button"
           onClick={() => retry()}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-ios hover:bg-primary/85"
         >
           <RotateCcw aria-hidden className="size-4" />
           Coba lagi
@@ -38,7 +38,7 @@ export function RouteError({ error, retry, title = "Halaman gagal dimuat" }: { e
         {slug && (
           <Link
             href={`/w/${slug}/inbox`}
-            className="inline-flex min-h-10 items-center rounded-[10px] border px-4 text-[13px] font-semibold text-secondary-foreground hover:bg-muted"
+            className="inline-flex min-h-11 items-center rounded-full bg-secondary px-5 text-sm font-semibold text-secondary-foreground transition-ios hover:bg-[#d8d8de]"
           >
             Ke Inbox
           </Link>
