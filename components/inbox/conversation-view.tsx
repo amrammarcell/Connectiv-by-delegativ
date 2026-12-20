@@ -284,10 +284,13 @@ export function ConversationView({
           {notesLabel && (
             <span
               data-testid="notes-count"
+              title={notesLabel}
               className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#fffaeb] px-2 py-0.5 text-xs font-semibold text-[#93370d]"
             >
               <StickyNote aria-hidden className="size-3" />
-              {notesLabel}
+              {/* Ringkas di HP: angka saja, teks lengkap untuk pembaca layar. */}
+              {notes.length}
+              <span className="sr-only"> catatan</span>
             </span>
           )}
           <ChevronDown

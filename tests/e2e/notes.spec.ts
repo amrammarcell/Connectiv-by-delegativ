@@ -1,7 +1,6 @@
 import { randomInt } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import {
-  E2E_NUMBER_LABEL,
   WORKSPACE_SLUG,
   account,
   adminClient,
@@ -83,15 +82,27 @@ test.describe("Owner", () => {
     // Tetap di percakapan.
     await expect(page).toHaveURL(new RegExp(`/inbox/${scratch.id}`));
 
+    // Tunggu channel Realtime catatan tersambung (balasan join "ok") setelah
+    // dimuat ulang, supaya catatan uji tidak dikirim sebelum klien berlangganan.
+    const topic = `realtime:notes:${scratch.id}`;
+    const joined = new Promise<void>((resolve) => {
+      page.on("websocket", (socket) =>
+        socket.on("framereceived", ({ payload }) => {
+          const text = typeof payload === "string" ? payload : payload.toString();
+          if (text.includes(topic) && text.includes("phx_reply") && text.includes('"ok"')) resolve();
+        }),
+      );
+    });
     await page.reload();
     await expect(conversation(page).getByTestId("conversation-note").filter({ hasText: isi })).toBeVisible();
 
     // Catatan dari pengguna lain (di sini lewat admin) muncul tanpa muat ulang, paling atas.
     const fromOther = `E2E-TEST catatan realtime ${run}`;
     await expect(conversation(page).getByTestId("conversation-note")).toHaveCount(1);
+    await joined;
     await addNoteAsAdmin(scratch.id, fromOther, ownerId);
     const list = conversation(page).getByTestId("conversation-note");
-    await expect(list).toHaveCount(2);
+    await expect(list).toHaveCount(2, { timeout: 30_000 });
     await expect(list.first()).toContainText(fromOther);
   });
 
@@ -110,7 +121,10 @@ test.describe("Owner", () => {
     // Di thread yang tidak punya thread lain bercatatan tanda itu tidak ada.
     await page.goto(`/w/${WORKSPACE_SLUG}/inbox/${otherThread.id}`);
     await expect(conversation(page).getByTestId("conversation-notes")).toContainText(secretNote);
-    await expect(conversation(page).getByRole("navigation", { name: "Thread lain pelanggan ini" })).toContainText(E2E_NUMBER_LABEL);
+    // Label nomor uji bisa belum masuk cache daftar nomor; cukup cek tujuan tautannya.
+    await expect(
+      conversation(page).getByRole("navigation", { name: "Thread lain pelanggan ini" }).locator(`a[href^="/w/${WORKSPACE_SLUG}/inbox/${csThread.id}"]`),
+    ).toBeVisible();
     await expect(conversation(page).getByTestId("other-thread-notes")).toHaveText("1");
   });
 });

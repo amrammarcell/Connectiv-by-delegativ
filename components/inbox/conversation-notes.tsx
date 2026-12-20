@@ -97,7 +97,7 @@ export function ConversationNotes({
     <section
       aria-labelledby={headingId}
       data-testid="conversation-notes"
-      className={cn("flex flex-col gap-2 rounded-xl border bg-card px-3.5 py-3", className)}
+      className={cn("flex flex-col gap-2 rounded-xl border bg-card px-3.5 py-3 md:gap-1.5 md:py-2.5", className)}
     >
       <div className="flex items-center justify-between gap-2">
         <h3 id={headingId} className="flex items-center gap-1.5 text-[13px] font-bold">
@@ -140,7 +140,7 @@ export function ConversationNotes({
               save();
             }
           }}
-          placeholder="Tambah catatan (hanya terlihat tim)"
+          placeholder="Tambah catatan untuk tim"
           className="min-h-9 min-w-0 flex-1 resize-y rounded-lg border border-input bg-background px-3 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
         <Button type="submit" disabled={pending || !draft.trim()} className="h-9">
@@ -153,11 +153,29 @@ export function ConversationNotes({
         </p>
       )}
 
-      <ul aria-label="Daftar catatan" className="flex max-h-64 flex-col gap-1.5 overflow-y-auto">
+      <ul aria-label="Daftar catatan" className="flex max-h-64 flex-col gap-1.5 overflow-y-auto md:gap-1">
         {shown.map((n) => (
-          <li key={n.id} data-testid="conversation-note" className="rounded-lg bg-muted/60 px-2.5 py-1.5">
-            <p className={cn("text-[13px] whitespace-pre-line", !expanded && "line-clamp-2")}>{n.isi}</p>
-            <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <li
+            key={n.id}
+            data-testid="conversation-note"
+            title={expanded ? undefined : n.isi}
+            // Laptop: satu baris per catatan (isi · penulis · waktu) supaya header tetap pendek.
+            className={cn("rounded-lg bg-muted/60 px-2.5 py-1.5", !expanded && "md:flex md:items-baseline md:gap-3 md:py-1")}
+          >
+            <p
+              className={cn(
+                "text-[13px] whitespace-pre-line",
+                !expanded && "line-clamp-2 md:min-w-0 md:flex-1 md:truncate md:whitespace-nowrap",
+              )}
+            >
+              {n.isi}
+            </p>
+            <div
+              className={cn(
+                "mt-0.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground",
+                !expanded && "md:mt-0 md:shrink-0 md:justify-end",
+              )}
+            >
               <span suppressHydrationWarning>
                 {(n.oleh_user && people[n.oleh_user]) || "Pengguna"} · {formatDateTime(n.pada)}
               </span>
