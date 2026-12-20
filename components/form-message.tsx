@@ -11,7 +11,7 @@ export function FormMessage({ state, className }: { state: FormState; className?
   }
   if (state.success) {
     return (
-      <p role="status" className={cn("text-sm font-medium text-primary", className)}>
+      <p role="status" className={cn("text-sm font-medium text-ok", className)}>
         {state.success}
       </p>
     );

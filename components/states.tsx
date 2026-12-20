@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 // Status kosong, loading, dan error yang dipakai semua halaman workspace.
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-md bg-muted", className)} />;
+  return <div aria-hidden className={cn("skeleton-shimmer rounded-md bg-fill", className)} />;
 }
 
 export function EmptyState({
@@ -20,10 +20,10 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center gap-2 px-6 py-10 text-center", className)}>
-      <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+      <span className="flex size-12 items-center justify-center rounded-full bg-fill text-label-secondary">
         <Icon aria-hidden className="size-5" />
       </span>
-      <p className="text-sm font-semibold">{title}</p>
+      <p className="text-[15px] font-semibold">{title}</p>
       {children && <div className="max-w-sm text-[13px] text-muted-foreground">{children}</div>}
     </div>
   );
@@ -61,8 +61,8 @@ export function InboxListSkeleton({ rows = 8 }: { rows?: number }) {
 
 export function InboxShellSkeleton() {
   return (
-    <section className="flex min-h-0 flex-1 flex-col border-r bg-card md:w-[380px] md:flex-none md:shrink-0">
-      <div className="flex flex-col gap-3 border-b p-4">
+    <section className="flex min-h-0 flex-1 flex-col bg-card md:w-[380px] md:flex-none md:shrink-0">
+      <div className="flex flex-col gap-3 p-4">
         <Skeleton className="h-11 w-full rounded-[10px]" />
         <div className="flex gap-2">
           <Skeleton className="h-9 w-24 rounded-full" />
@@ -79,7 +79,7 @@ export function ConversationSkeleton() {
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
       <LoadingLabel label="Memuat percakapan…" />
-      <div className="flex items-center gap-3 border-b bg-card px-4 py-3.5 sm:px-6">
+      <div className="flex items-center gap-3 hairline-b bg-card px-4 py-3.5 sm:px-6">
         <Skeleton className="size-11 rounded-full" />
         <div className="flex flex-col gap-2">
           <Skeleton className="h-4 w-40" />
@@ -88,7 +88,7 @@ export function ConversationSkeleton() {
       </div>
       <div className="flex flex-1 flex-col gap-3 px-4 py-5 sm:px-6">
         {["w-1/2", "w-2/5 self-end", "w-3/5", "w-1/3 self-end", "w-1/2"].map((w, i) => (
-          <Skeleton key={i} className={cn("h-12 rounded-2xl", w)} />
+          <Skeleton key={i} className={cn("h-11 rounded-[18px]", w)} />
         ))}
       </div>
     </section>
@@ -97,14 +97,14 @@ export function ConversationSkeleton() {
 
 export function TableSkeleton({ rows = 8, className }: { rows?: number; className?: string }) {
   return (
-    <div className={cn("m-4 rounded-xl border bg-card sm:m-7", className)}>
+    <div className={cn("m-4 overflow-hidden rounded-2xl bg-card sm:m-7", className)}>
       <LoadingLabel label="Memuat…" />
-      <div className="flex gap-3 border-b p-4">
+      <div className="flex gap-3 hairline-b p-4">
         <Skeleton className="h-10 flex-1 rounded-[10px]" />
         <Skeleton className="h-10 w-32" />
       </div>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-center gap-4 border-b px-5 py-3.5 last:border-0">
+        <div key={i} className="flex items-center gap-4 px-5 py-3.5 not-last:hairline-b">
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-1/3" />
             <Skeleton className="h-3 w-1/4" />
@@ -123,7 +123,7 @@ export function PipelineSkeleton() {
     <div className="flex gap-3.5 overflow-hidden px-4 pt-4 sm:px-7">
       <LoadingLabel label="Memuat pipeline…" />
       {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="flex w-[78vw] shrink-0 flex-col gap-2.5 rounded-2xl bg-[#eef1f4] p-2.5 sm:w-[230px]">
+        <div key={i} className="flex w-[78vw] shrink-0 flex-col gap-2.5 rounded-2xl bg-fill/60 p-2.5 sm:w-[230px]">
           <Skeleton className="h-5 w-24 bg-card" />
           {Array.from({ length: 3 - (i % 3) }, (_, j) => (
             <Skeleton key={j} className="h-24 rounded-xl bg-card" />
@@ -163,7 +163,7 @@ export function SettingsSkeleton() {
     <div className="flex max-w-3xl flex-col gap-5 p-4 sm:p-7">
       <LoadingLabel label="Memuat pengaturan…" />
       {Array.from({ length: 3 }, (_, i) => (
-        <Skeleton key={i} className="h-44 rounded-xl" />
+        <Skeleton key={i} className="h-44 rounded-2xl" />
       ))}
     </div>
   );

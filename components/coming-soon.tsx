@@ -1,8 +1,8 @@
 // Penanda halaman yang belum dibangun. Dihapus begitu fiturnya selesai.
 export function ComingSoon({ sprint, items }: { sprint: number; items: string[] }) {
   return (
-    <div className="m-7 max-w-xl rounded-xl border bg-card p-6">
-      <p className="text-xs font-semibold tracking-wide text-primary uppercase">
+    <div className="m-4 max-w-xl rounded-2xl bg-card p-6 sm:m-7">
+      <p className="type-section-label">
         Sprint {sprint}
       </p>
       <p className="mt-1 text-[15px] font-semibold">Halaman ini sedang dibangun</p>
