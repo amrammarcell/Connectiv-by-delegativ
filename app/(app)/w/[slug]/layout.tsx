@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppSidebar, MobileBottomNav, MobileTopBar } from "@/components/app-sidebar";
+import { UnreadProvider } from "@/components/shell-unread";
 import { listMyWorkspaces, requireWorkspace } from "@/lib/auth";
 
 export default function WorkspaceLayout({ children, params }: LayoutProps<"/w/[slug]">) {
@@ -34,22 +35,24 @@ async function WorkspaceShell({
   };
 
   return (
-    <div className={SHELL}>
-      <MobileTopBar {...props} />
-      <AppSidebar {...props} />
-      <main className={MAIN}>{children}</main>
-      <MobileBottomNav slug={access.workspace.slug} />
-    </div>
+    <UnreadProvider workspaceId={access.workspace.id}>
+      <div className={SHELL}>
+        <MobileTopBar {...props} />
+        <AppSidebar {...props} />
+        <main className={MAIN}>{children}</main>
+        <MobileBottomNav slug={access.workspace.slug} />
+      </div>
+    </UnreadProvider>
   );
 }
 
 function ShellFallback() {
   return (
     <div className={SHELL}>
-      <div className="h-15 shrink-0 bg-sidebar md:hidden" />
-      <div className="hidden bg-sidebar md:block md:min-h-screen md:w-58" />
+      <div className="h-13 shrink-0 md:hidden" />
+      <div className="hidden bg-sidebar md:block md:min-h-screen md:w-[220px]" />
       <div className="flex-1" />
-      <div className="h-14 shrink-0 border-t bg-card md:hidden" />
+      <div className="h-[53px] shrink-0 hairline-t bg-[rgb(249_249_249/0.94)] md:hidden" />
     </div>
   );
 }

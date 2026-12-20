@@ -2,21 +2,21 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
-import { Brand } from "@/components/brand";
+import { LogoMark } from "@/components/brand";
+import { AuthScreen } from "@/components/inset-field";
 import { Button } from "@/components/ui/button";
+import { GroupedList, GroupedSection, ListRow } from "@/components/ui/grouped-list";
 import { listMyWorkspaces, requireUser } from "@/lib/auth";
 import { PERAN_LABEL } from "@/lib/types";
 
 export default function Home() {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <div className="w-full max-w-md">
-        <Brand tone="light" className="mb-8 justify-center" />
-        <Suspense fallback={<p className="text-center text-sm text-muted-foreground">Memuat…</p>}>
-          <WorkspaceRouter />
-        </Suspense>
-      </div>
-    </main>
+    <AuthScreen>
+      <LogoMark className="size-10 self-center" />
+      <Suspense fallback={<p className="text-center text-sm text-muted-foreground">Memuat…</p>}>
+        <WorkspaceRouter />
+      </Suspense>
+    </AuthScreen>
   );
 }
 
@@ -28,40 +28,40 @@ async function WorkspaceRouter() {
   if (workspaces.length === 0 && user.isSuperAdmin) redirect("/admin");
 
   return (
-    <div className="rounded-2xl border bg-card p-6 shadow-sm">
+    <div className="flex flex-col gap-6">
       {workspaces.length === 0 ? (
-        <>
-          <h1 className="text-xl font-bold">Belum ada akses workspace</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Akun {user.email} belum terdaftar di workspace mana pun. Minta Owner workspace atau
-            admin Delegativ untuk menambahkan Anda.
+        <div className="flex flex-col gap-2 text-center">
+          <h1 className="type-title">Belum ada akses workspace</h1>
+          <p className="text-[15px] leading-[21px] text-muted-foreground">
+            Akun {user.email} belum terdaftar di workspace mana pun. Minta Owner workspace atau admin Delegativ untuk
+            menambahkan Anda.
           </p>
-        </>
+        </div>
       ) : (
         <>
-          <h1 className="text-xl font-bold">Pilih workspace</h1>
-          <ul className="mt-4 flex flex-col gap-2">
-            {workspaces.map((w) => (
-              <li key={w.slug}>
-                <Link
-                  href={`/w/${w.slug}/inbox`}
-                  className="flex min-h-12 items-center justify-between rounded-xl border px-4 font-semibold hover:bg-accent"
-                >
-                  {w.nama}
-                  <span className="text-xs font-medium text-muted-foreground">{PERAN_LABEL[w.peran]}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <h1 className="type-large-title">Pilih workspace</h1>
+          <GroupedSection label="Workspace Anda">
+            <GroupedList>
+              {workspaces.map((w) => (
+                <ListRow
+                  key={w.slug}
+                  render={<Link href={`/w/${w.slug}/inbox`} />}
+                  label={<span className="font-semibold">{w.nama}</span>}
+                  value={<span className="text-sm">{PERAN_LABEL[w.peran]}</span>}
+                  chevron
+                />
+              ))}
+            </GroupedList>
+          </GroupedSection>
           {user.isSuperAdmin && (
-            <Link href="/admin" className="mt-4 inline-block text-sm font-semibold">
-              Buka halaman Admin
-            </Link>
+            <GroupedList>
+              <ListRow render={<Link href="/admin" />} label="Buka halaman Admin" chevron />
+            </GroupedList>
           )}
         </>
       )}
-      <form action={signOut} className="mt-6">
-        <Button type="submit" variant="outline" className="h-10 w-full">
+      <form action={signOut}>
+        <Button type="submit" variant="secondary" size="lg" className="w-full">
           Keluar
         </Button>
       </form>

@@ -11,13 +11,13 @@ export function TempPasswordNotice({
 }) {
   if (!tempPassword) {
     return (
-      <p role="status" className={cn("text-sm font-medium text-primary", className)}>
+      <p role="status" className={cn("text-sm font-medium text-ok", className)}>
         {email} sudah punya akun dan langsung ditambahkan. Dia bisa masuk dengan password lamanya.
       </p>
     );
   }
   return (
-    <div role="status" className={cn("rounded-lg border border-[#fedf89] bg-[#fffaeb] p-3 text-sm text-[#7a2e0e]", className)}>
+    <div role="status" className={cn("rounded-xl bg-attention-soft p-3.5 text-sm text-[#7c2d12]", className)}>
       <p className="font-semibold">Akun {email} dibuat.</p>
       <p className="mt-1">
         Password sementara:{" "}
