@@ -62,7 +62,15 @@ export async function userIdByEmail(admin: Admin, email: string): Promise<string
 // operator seluler) supaya tidak mungkin bentrok dengan kontak sungguhan.
 export async function createTestContact(
   admin: Admin,
-  opts: { workspaceId: string; label: string; assignedTo?: string | null; waNumberId?: string | null },
+  opts: {
+    workspaceId: string;
+    label: string;
+    assignedTo?: string | null;
+    waNumberId?: string | null;
+    // Thread kedua pelanggan yang sama: nomor HP sama, nomor sales lain.
+    nomorHp?: string;
+    nama?: string;
+  },
 ) {
   const run = randomInt(10_000_000, 99_999_999);
   const { data: stage, error: stageError } = await admin
@@ -75,23 +83,25 @@ export async function createTestContact(
     .single();
   if (stageError) throw stageError;
 
-  const nama = `${E2E_PREFIX} ${opts.label} ${run}`;
+  const nama = opts.nama ?? `${E2E_PREFIX} ${opts.label} ${run}`;
   const { data, error } = await admin
     .from("contacts")
     .insert({
       workspace_id: opts.workspaceId,
-      nomor_hp: `62800${run}`,
+      nomor_hp: opts.nomorHp ?? `62800${run}`,
       nama,
       sumber: "organik",
       stage_id: stage.id,
       assigned_to: opts.assignedTo ?? null,
       wa_number_id_terakhir: opts.waNumberId ?? null,
+      // Nomor sales thread (identitas kontak = nomor HP + nomor sales).
+      ...(opts.waNumberId ? { wa_number_id: opts.waNumberId } : {}),
     })
     .select("id")
     .single();
   if (error) throw error;
   await insertIncoming(admin, { workspaceId: opts.workspaceId, contactId: data.id, isi: `Halo dari ${nama}`, waNumberId: opts.waNumberId });
-  return { id: data.id, nama };
+  return { id: data.id, nama, nomorHp: opts.nomorHp ?? `62800${run}` };
 }
 
 // Pesan masuk seperti hasil ingest webhook: pesan + ringkasan di kontak

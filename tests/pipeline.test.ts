@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyThreadChange,
+  cardForThread,
   cardsForStage,
   chunk,
   compareCards,
@@ -35,8 +37,19 @@ function card(id: string, stage: string, urut: string, extra: Partial<PipelineCo
     jumlah_closing: 0,
     total_closing: 0,
     urut,
+    threads: [{ id, wa_number_id: null, assigned_to: null, stage_id: stage }],
     ...extra,
   };
+}
+
+// Kartu pelanggan dengan beberapa thread; thread pertama = utama.
+function customer(id: string, stage: string, others: { id: string; stage: string }[]): PipelineContact {
+  return card(id, stage, "2026-12-01T10:00:00Z", {
+    threads: [
+      { id, wa_number_id: "n-" + id, assigned_to: null, stage_id: stage },
+      ...others.map((o) => ({ id: o.id, wa_number_id: "n-" + o.id, assigned_to: null, stage_id: o.stage })),
+    ],
+  });
 }
 
 describe("filterArgs", () => {
@@ -84,6 +97,30 @@ describe("mergeCards", () => {
     const current = [card("a", "s1", "2026-12-01T10:00:00Z")];
     expect(mergeCards(current, [])).toBe(current);
   });
+  it("thread utama pelanggan berganti: kartu lama pelanggan yang sama dibuang", () => {
+    const current = [customer("a1", "s1", [{ id: "a2", stage: "s1" }]), card("b", "s1", "2026-12-01T09:00:00Z")];
+    const merged = mergeCards(current, [customer("a2", "s3", [{ id: "a1", stage: "s1" }])]);
+    expect(merged.map((c) => c.id).sort()).toEqual(["a2", "b"]);
+  });
+});
+
+describe("cardForThread / applyThreadChange", () => {
+  const c = customer("a1", "s2", [{ id: "a2", stage: "s1" }]);
+  it("menemukan kartu dari thread utama atau thread lain", () => {
+    expect(cardForThread([c], "a1")).toBe(c);
+    expect(cardForThread([c], "a2")).toBe(c);
+    expect(cardForThread([c], "x")).toBeUndefined();
+  });
+  it("thread lain: hanya chipnya yang berubah, kolom kartu tetap", () => {
+    const next = applyThreadChange(c, "a2", { stage_id: "s3" });
+    expect(next.stage_id).toBe("s2");
+    expect(next.threads.find((t) => t.id === "a2")!.stage_id).toBe("s3");
+  });
+  it("thread utama: kolom kartu ikut berubah", () => {
+    const next = applyThreadChange(c, "a1", { stage_id: "s3", assigned_to: "u1" });
+    expect(next).toMatchObject({ stage_id: "s3", assigned_to: "u1" });
+    expect(next.threads[0]).toMatchObject({ stage_id: "s3", assigned_to: "u1" });
+  });
 });
 
 describe("sortKey", () => {
@@ -129,6 +166,16 @@ describe("konversi baris RPC", () => {
     expect(c.sumber).toBe("organik");
     expect(c.arah_pesan_terakhir).toBeNull();
     expect(toPipelineContact({ ...row, sumber: "ctwa", arah_pesan_terakhir: "masuk" }).sumber).toBe("ctwa");
+  });
+  it("toPipelineContact: threads dari SQL, atau satu thread (fungsi lama tanpa threads)", () => {
+    const { threads: _ignored, ...base } = card("a", "s", "2026-12-01T10:00:00Z", { wa_number_id_terakhir: "n1" });
+    void _ignored;
+    expect(toPipelineContact(base).threads).toEqual([{ id: "a", wa_number_id: "n1", assigned_to: null, stage_id: "s" }]);
+    const json = [
+      { id: "a", wa_number_id: "n1", assigned_to: null, stage_id: "s" },
+      { id: "b", wa_number_id: "n2", assigned_to: "u", stage_id: "t" },
+    ];
+    expect(toPipelineContact({ ...base, threads: json }).threads).toEqual(json);
   });
 });
 

@@ -314,6 +314,7 @@ export type Database = {
           stage_id: string | null
           sumber: string
           total_closing: number
+          wa_number_id: string | null
           wa_number_id_terakhir: string | null
           workspace_id: string
         }
@@ -336,6 +337,7 @@ export type Database = {
           stage_id?: string | null
           sumber?: string
           total_closing?: number
+          wa_number_id?: string | null
           wa_number_id_terakhir?: string | null
           workspace_id: string
         }
@@ -358,6 +360,7 @@ export type Database = {
           stage_id?: string | null
           sumber?: string
           total_closing?: number
+          wa_number_id?: string | null
           wa_number_id_terakhir?: string | null
           workspace_id?: string
         }
@@ -374,6 +377,13 @@ export type Database = {
             columns: ["stage_id"]
             isOneToOne: false
             referencedRelation: "stages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contacts_wa_number_id_fkey"
+            columns: ["wa_number_id"]
+            isOneToOne: false
+            referencedRelation: "wa_numbers"
             referencedColumns: ["id"]
           },
           {
@@ -1156,6 +1166,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      contact_other_threads: {
+        Args: { p_contact: string; ws: string }
+        Returns: {
+          assigned_to: string
+          contact_id: string
+          pesan_terakhir_pada: string
+          stage_id: string
+          wa_number_id: string
+        }[]
+      }
       contact_wa_numbers: {
         Args: { p_contact: string; ws: string }
         Returns: {
@@ -1258,6 +1278,16 @@ export type Database = {
           alasan: Database["public"]["Enums"]["alasan_lost"]
           jumlah: number
         }[]
+      }
+      dashboard_unique_customers: {
+        Args: {
+          dari: string
+          p_cs?: string
+          p_wa_number?: string
+          sampai: string
+          ws: string
+        }
+        Returns: number
       }
       dashboard_orders: {
         Args: {
@@ -1473,6 +1503,81 @@ export type Database = {
           total: number
         }[]
       }
+      pipeline_customers: {
+        Args: {
+          p_batas?: number
+          p_cs?: string
+          p_ids?: string[]
+          p_kursor_id?: string
+          p_kursor_waktu?: string
+          p_stage?: string
+          p_tanpa_riwayat?: boolean
+          p_wa_number?: string
+          ws: string
+        }
+        Returns: {
+          ad_id: string
+          arah_pesan_terakhir: Database["public"]["Enums"]["arah_pesan"]
+          assigned_to: string
+          id: string
+          jumlah_closing: number
+          menunggu_balasan_sejak: string
+          nama: string
+          nomor_hp: string
+          pesan_terakhir_cuplikan: string
+          pesan_terakhir_pada: string
+          referral_headline: string
+          stage_id: string
+          sumber: string
+          total_closing: number
+          threads: Json
+          urut: string
+          wa_number_id_terakhir: string
+          workspace_id: string
+        }[]
+      }
+      pipeline_customer_counts: {
+        Args: {
+          p_cs?: string
+          p_tanpa_riwayat?: boolean
+          p_wa_number?: string
+          ws: string
+        }
+        Returns: {
+          nilai: number
+          riwayat: number
+          stage_id: string
+          total: number
+        }[]
+      }
+      pipeline_customer_groups: {
+        Args: { p_cs?: string; p_wa_number?: string; ws: string }
+        Returns: {
+          aktivitas: string
+          ids: string[]
+          jumlah_closing: number
+          kunci: string
+          stage_id: string
+          threads: Json
+          tipe: Database["public"]["Enums"]["tipe_stage"]
+          total_closing: number
+          utama: string
+        }[]
+      }
+      pipeline_customer_multi: {
+        Args: { p_cs?: string; p_ids?: string[]; p_wa_number?: string; ws: string }
+        Returns: {
+          aktivitas: string
+          ids: string[]
+          jumlah_closing: number
+          kunci: string
+          stage_id: string
+          threads: Json
+          tipe: Database["public"]["Enums"]["tipe_stage"]
+          total_closing: number
+          utama: string
+        }[]
+      }
       pilot_metrics: {
         Args: { dari: string; sampai: string; ws: string }
         Returns: Json
@@ -1484,6 +1589,10 @@ export type Database = {
           id: number
         }[]
       }
+      recompute_contact_last_message: {
+        Args: { p_contact: string }
+        Returns: undefined
+      }
       reorder_stages: {
         Args: { stage_ids: string[]; ws: string }
         Returns: undefined
@@ -1494,6 +1603,10 @@ export type Database = {
         Returns: Database["public"]["Enums"]["peran_workspace"]
       }
       shares_workspace: { Args: { other_user: string }; Returns: boolean }
+      split_multi_number_contacts: {
+        Args: { p_workspace?: string }
+        Returns: Json
+      }
       webhook_event_stats: {
         Args: never
         Returns: {

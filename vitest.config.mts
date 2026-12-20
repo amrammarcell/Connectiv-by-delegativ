@@ -10,6 +10,7 @@ const INTEGRATION_TESTS = [
   "tests/rls/**/*.test.ts",
   "tests/whatsapp/ingest.test.ts",
   "tests/whatsapp/ingest-batch.test.ts",
+  "tests/whatsapp/thread-per-number.test.ts",
   "tests/retention.test.ts",
 ];
 

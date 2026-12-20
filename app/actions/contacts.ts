@@ -3,6 +3,7 @@
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
+import { NOTE_COLUMNS, type ContactNote } from "@/lib/contact-notes";
 import { ALASAN_LOST } from "@/lib/deals";
 import { createClient } from "@/lib/supabase/server";
 import { workspaceTags } from "@/lib/workspace-cache";
@@ -70,20 +71,27 @@ export async function assignContact(slug: string, contactId: string, userId: str
 
 const noteSchema = z.string().trim().min(1, "Catatan tidak boleh kosong.").max(2000, "Catatan maksimal 2000 karakter.");
 
-export async function addContactNote(slug: string, contactId: string, isi: string): Promise<ActionResult> {
+// note: catatan yang tersimpan, supaya percakapan bisa langsung menampilkannya.
+export async function addContactNote(
+  slug: string,
+  contactId: string,
+  isi: string,
+): Promise<ActionResult & { note?: ContactNote }> {
   const parsed = noteSchema.safeParse(isi);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   if (!uuid.safeParse(contactId).success) return { error: "Data tidak valid." };
   const access = await requireWorkspace(slug);
   const supabase = await createClient();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("contact_notes")
-    .insert({ workspace_id: access.workspace.id, contact_id: contactId, isi: parsed.data, oleh_user: access.user.id });
+    .insert({ workspace_id: access.workspace.id, contact_id: contactId, isi: parsed.data, oleh_user: access.user.id })
+    .select(NOTE_COLUMNS)
+    .single();
   if (error) return { error: "Gagal menyimpan catatan." };
 
   refresh();
-  return {};
+  return { note: data };
 }
 
 export async function deleteContactNote(slug: string, noteId: string): Promise<ActionResult> {

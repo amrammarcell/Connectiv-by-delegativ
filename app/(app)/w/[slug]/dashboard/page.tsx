@@ -79,7 +79,7 @@ async function DashboardContent({
   const cs = typeof query.cs === "string" && members.some((m) => m.id === query.cs) ? query.cs : "";
   const filter = { ws, dari, sampai, p_wa_number: nomor || null, p_cs: cs || null };
   const supabase = await createClient();
-  const [ads, orders, funnel, lost, response, accounts, firstSpend] = await Promise.all([
+  const [ads, orders, funnel, lost, response, accounts, firstSpend, uniqueCustomers] = await Promise.all([
     supabase.rpc("dashboard_ads_v3", filter),
     supabase.rpc("dashboard_orders", filter),
     supabase.rpc("dashboard_funnel_v2", filter),
@@ -88,6 +88,9 @@ async function DashboardContent({
     supabase.from("ad_accounts").select("status_sync, terakhir_sync_pada").eq("workspace_id", ws),
     // Tanggal spend paling awal yang tersinkron (untuk petunjuk rentang lama).
     supabase.from("ad_insights_daily").select("tanggal").eq("workspace_id", ws).order("tanggal").limit(1),
+    // Satu pelanggan bisa chat ke beberapa nomor sales (satu thread per nomor).
+    // Gagal (fungsi belum ada) → angka tidak ditampilkan.
+    supabase.rpc("dashboard_unique_customers", filter),
   ]);
   for (const r of [ads, orders, funnel, lost, response]) if (r.error) throw new Error(`dashboard: ${r.error.message}`);
   const firstSpendDate = firstSpend.data?.[0]?.tanggal ?? null;
@@ -124,7 +127,15 @@ async function DashboardContent({
 
   const tiles = [
     { label: "Spend iklan", value: s.spend ? compact(s.spend) : "—", sub: `${rows.filter((r) => r.meta_ad_id).length} iklan` },
-    { label: "Chat masuk", value: s.chat.toLocaleString("id-ID"), sub: `${s.chatIklan} dari iklan · ${s.chatOrganik} organik` },
+    {
+      label: "Chat masuk",
+      value: s.chat.toLocaleString("id-ID"),
+      sub: `${s.chatIklan} dari iklan · ${s.chatOrganik} organik`,
+      extra:
+        typeof uniqueCustomers.data === "number"
+          ? `${uniqueCustomers.data.toLocaleString("id-ID")} pelanggan unik`
+          : undefined,
+    },
     ...(revenueMode === "order"
       ? [
           {
@@ -284,6 +295,11 @@ async function DashboardContent({
           >
             <span className={cn("text-xs font-semibold", t.highlight ? "text-[#9de5d9]" : "text-muted-foreground")}>{t.label}</span>
             <span className="text-xl font-bold tracking-tight sm:text-2xl">{t.value}</span>
+            {"extra" in t && t.extra && (
+              <span data-testid="unique-customers" className="text-xs font-semibold text-secondary-foreground">
+                {t.extra}
+              </span>
+            )}
             <span className={cn("text-xs", t.highlight ? "text-sidebar-foreground" : "text-muted-foreground")}>{t.sub}</span>
           </div>
         ))}
