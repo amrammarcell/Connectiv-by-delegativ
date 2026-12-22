@@ -283,7 +283,7 @@ export function ConversationView({
               {currentStage.nama}
             </Badge>
           )}
-          <span suppressHydrationWarning className="shrink-0 [&_svg]:hidden">
+          <span suppressHydrationWarning className="flex shrink-0 items-center [&_svg]:hidden">
             <ResponseBadge status={status} />
           </span>
           <span className="min-w-[50px] truncate rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-label-secondary">

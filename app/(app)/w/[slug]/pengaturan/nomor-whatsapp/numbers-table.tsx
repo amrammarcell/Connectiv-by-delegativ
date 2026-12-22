@@ -61,7 +61,7 @@ function NumberRow({ slug, n, members }: { slug: string; n: NumberRowView; membe
     <li className="flex flex-col gap-3 py-4 pr-4 not-last:hairline-b">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[15px] font-semibold">{n.nomorTampil ?? n.label}</span>
-        <Badge variant={n.status === "aktif" ? "ok" : "destructive"}>{n.status === "aktif" ? "Aktif" : "Terputus"}</Badge>
+        <Badge variant={n.status === "aktif" ? "ok" : "attention"}>{n.status === "aktif" ? "Aktif" : "Terputus"}</Badge>
         <Badge variant="neutral">{SUMBER_LABEL[n.sumber] ?? n.sumber}</Badge>
         <span className="text-[13px] text-muted-foreground">Pesan terakhir {n.pesanTerakhir ?? "belum ada"}</span>
       </div>
@@ -71,7 +71,7 @@ function NumberRow({ slug, n, members }: { slug: string; n: NumberRowView; membe
           key={w.text}
           className={cn(
             "flex items-start gap-1.5 text-[13px] leading-[18px]",
-            w.level === "merah" ? "font-semibold text-destructive" : "text-attention-text",
+            w.level === "merah" ? "font-bold text-attention-text" : "text-label-secondary",
           )}
         >
           <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -86,7 +86,7 @@ function NumberRow({ slug, n, members }: { slug: string; n: NumberRowView; membe
               "text-[13px]",
               n.sync.level === "ok" && "text-ok",
               n.sync.level === "proses" && "text-muted-foreground",
-              n.sync.level === "gagal" && "text-destructive",
+              n.sync.level === "gagal" && "font-semibold text-attention-text",
             )}
           >
             Sinkronisasi: {n.sync.text}
