@@ -142,20 +142,17 @@ export function PipelineSkeleton() {
 
 export function DashboardSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-7">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-1 pb-8 sm:px-7">
       <LoadingLabel label="Menghitung dashboard…" />
-      <div className="flex flex-wrap gap-2">
-        {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} className="h-9 w-24 rounded-full" />
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <Skeleton className="h-9 w-full rounded-[9px] xl:w-[640px]" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Skeleton className="col-span-2 h-[164px] rounded-2xl" />
         {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-24 rounded-2xl" />
+          <Skeleton key={i} className="h-[116px] rounded-2xl" />
         ))}
       </div>
       <Skeleton className="h-72 rounded-2xl" />
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         {Array.from({ length: 3 }, (_, i) => (
           <Skeleton key={i} className="h-56 rounded-2xl" />
         ))}
@@ -166,7 +163,7 @@ export function DashboardSkeleton() {
 
 export function SettingsSkeleton() {
   return (
-    <div className="flex max-w-3xl flex-col gap-5 p-4 sm:p-7">
+    <div className="flex max-w-4xl flex-col gap-6 px-4 pt-1 pb-8 sm:px-7">
       <LoadingLabel label="Memuat pengaturan…" />
       {Array.from({ length: 3 }, (_, i) => (
         <Skeleton key={i} className="h-44 rounded-2xl" />
