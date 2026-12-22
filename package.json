@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:test": "tsx scripts/dev-test.mts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -14,6 +15,8 @@
     "test:e2e": "playwright test",
     "admin:promote": "node --env-file=.env.local scripts/promote-super-admin.mts",
     "seed:dev": "node --env-file=.env.local scripts/seed-dev.mts",
+    "seed:test": "node --env-file=.env.test.local scripts/seed-dev.mts .qa-credentials.test.json",
+    "db:push:test": "supabase db push --remote=cmlzbihmnssqpdnrpikr",
     "webhook:tokens": "node scripts/webhook-tokens.mts",
     "webhook:latest": "node --env-file=.env.local scripts/webhook-latest.mts",
     "webhook:reprocess": "tsx --env-file=.env.local scripts/webhook-reprocess.mts",

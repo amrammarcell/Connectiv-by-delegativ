@@ -6,7 +6,7 @@ import type { Database } from "@/lib/supabase/database";
 // Konfigurasi dan data uji E2E.
 //
 // Akun: env E2E_OWNER_EMAIL/E2E_OWNER_PASSWORD/E2E_CS_EMAIL/E2E_CS_PASSWORD
-// (CI), atau .qa-credentials.json dari `npm run seed:dev` (lokal). Nilainya
+// (CI), atau .qa-credentials.test.json dari `npm run seed:test` (lokal). Nilainya
 // tidak pernah dicetak.
 //
 // Data yang dibuat test selalu berawalan E2E_PREFIX (nama kontak) dan
@@ -28,11 +28,11 @@ export function account(role: Role): Account {
   const email = process.env[`E2E_${upper}_EMAIL`];
   const password = process.env[`E2E_${upper}_PASSWORD`];
   if (email && password) return { email, password };
-  if (existsSync(".qa-credentials.json")) {
-    const all = JSON.parse(readFileSync(".qa-credentials.json", "utf8")) as Record<Role, Account>;
+  if (existsSync(".qa-credentials.test.json")) {
+    const all = JSON.parse(readFileSync(".qa-credentials.test.json", "utf8")) as Record<Role, Account>;
     if (all[role]?.email && all[role]?.password) return { email: all[role].email, password: all[role].password };
   }
-  throw new Error(`Akun E2E ${role} tidak ditemukan: isi E2E_${upper}_EMAIL/PASSWORD atau jalankan npm run seed:dev.`);
+  throw new Error(`Akun E2E ${role} tidak ditemukan: isi E2E_${upper}_EMAIL/PASSWORD atau jalankan npm run seed:test.`);
 }
 
 export const authFile = (role: Role) => `tests/e2e/.auth/${role}.json`;
@@ -48,7 +48,7 @@ export type Admin = ReturnType<typeof adminClient>;
 
 export async function workspaceId(admin: Admin): Promise<string> {
   const { data, error } = await admin.from("workspaces").select("id").eq("slug", WORKSPACE_SLUG).single();
-  if (error) throw new Error(`Workspace ${WORKSPACE_SLUG} tidak ada (jalankan npm run seed:dev): ${error.message}`);
+  if (error) throw new Error(`Workspace ${WORKSPACE_SLUG} tidak ada (jalankan npm run seed:test): ${error.message}`);
   return data.id;
 }
 

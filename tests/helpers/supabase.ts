@@ -1,12 +1,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { assertNotProductionDb } from "./production-db";
 
-// Bantuan untuk test integrasi terhadap project Supabase dev (.env.local).
+// Bantuan untuk test integrasi terhadap project Supabase khusus test
+// (.env.test.local, menang atas .env.local).
 // Setiap pemakai membuat data sendiri dan wajib memanggil cleanup().
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
+assertNotProductionDb(url);
 
 export const supabaseEnabled = Boolean(url && publishableKey && secretKey && !secretKey.includes("xxx"));
 

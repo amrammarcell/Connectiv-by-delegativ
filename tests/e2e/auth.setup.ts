@@ -9,6 +9,9 @@ for (const role of ["owner", "cs"] as const) {
     // Dev server yang baru jalan masih mengompilasi halaman; form yang dikirim
     // sebelum hydration memuat ulang /login. Tunggu jaringan tenang dan ulangi.
     await expect(async () => {
+      // Percobaan sebelumnya mungkin sudah login (halaman lambat dikompilasi);
+      // tanpa sesi bersih, form login tidak muncul lagi.
+      await page.context().clearCookies();
       await page.goto("/login");
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
       await page.getByLabel("Email").fill(email);

@@ -2,8 +2,8 @@ import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
-// Test integrasi memakai project Supabase dev dari .env.local (lewat
-// tests/helpers/supabase.ts). Mereka berjalan berurutan dan setelah test
+// Test integrasi memakai project Supabase khusus test dari .env.test.local
+// (menang atas .env.local; tests/helpers/production-db.ts menolak produksi). Mereka berjalan berurutan dan setelah test
 // unit, supaya tidak saling berebut koneksi/kuota Auth dan kena timeout.
 // File integrasi baru wajib ditambahkan ke daftar ini.
 const INTEGRATION_TESTS = [
