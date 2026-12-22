@@ -22,11 +22,14 @@ npm run dev         # http://localhost:3000
 npm run lint
 npm run typecheck
 npm test            # Vitest (unit + RLS/integrasi)
-npm run test:e2e    # Playwright, dev server port 3006, akun QA workspace demo (docs/SETUP.md §9)
+npm run test:e2e    # Playwright di database test, dev server port 3006 (docs/SETUP.md §9)
+npm run dev:test -- --port 3006   # dev server terhadap database test (.env.test.local)
 npm run db:types    # tipe dari skema Supabase → lib/supabase/database.types.ts (read-only)
 npm run build
-npx supabase db push --remote   # terapkan migrasi ke project dev (tanpa Docker)
-npm run seed:dev    # workspace /w/demo + akun QA (kredensial di .qa-credentials.json)
+npm run db:push:test            # terapkan migrasi ke database test (connectiv-test)
+npx supabase db push --remote   # terapkan migrasi ke PRODUKSI (connectiv-dev), setelah lolos di database test dan disetujui
+npm run seed:test   # workspace /w/demo + akun QA di database test (.qa-credentials.test.json)
+npm run seed:dev    # sama, tetapi di project .env.local (.qa-credentials.json)
 npm run admin:promote -- email   # jadikan akun Super Admin
 npm run webhook:tokens   # buat token webhook WhatsApp di .env.local (tidak dicetak)
 npm run webhook:latest   # lihat webhook terakhir (-- 3 --raw untuk payload lengkap)
@@ -42,7 +45,7 @@ Tipe skema: ketiga client Supabase memakai `Database` dari `lib/supabase/databas
 
 Realtime di klien wajib lewat `lib/supabase/realtime.ts` (`subscribeWithAuth`) supaya JWT user terpasang dan RLS berlaku.
 
-`npm test` juga menjalankan test RLS (`tests/rls/`) terhadap project Supabase dev dari `.env.local`; test itu dilewati jika kunci tidak ada (CI). Setiap tabel baru dengan `workspace_id` wajib ditambah ke test isolasi. Test integrasi (memakai DB dev) berjalan berurutan di project Vitest `integration`; file integrasi baru wajib ditambahkan ke `INTEGRATION_TESTS` di `vitest.config.mts`.
+`npm test` juga menjalankan test RLS (`tests/rls/`) terhadap project Supabase khusus test (`connectiv-test`) dari `.env.test.local`; test itu dilewati jika kunci tidak ada (CI) dan **menolak berjalan terhadap produksi** (`tests/helpers/production-db.ts`). Project `connectiv-dev` di `.env.local` adalah database produksi. Worktree baru perlu menyalin `.env.test.local` dan `.qa-credentials.test.json` dari folder utama. Setiap tabel baru dengan `workspace_id` wajib ditambah ke test isolasi. Test integrasi (memakai database test) berjalan berurutan di project Vitest `integration`; file integrasi baru wajib ditambahkan ke `INTEGRATION_TESTS` di `vitest.config.mts`.
 
 ## Auth dan akses
 
@@ -71,4 +74,4 @@ Di laptop pengembang (Windows), Node ada di `C:\Program Files\nodejs`. Jika `nod
 - **Rahasia hanya di env var** (`.env.local`, Vercel). Jangan menulis kunci di kode, test, log, atau chat. Variabel baru: tambahkan ke schema Zod dan `.env.example`.
 - **Test wajib** untuk webhook handler (adapter + processor, pakai fixture payload Meta) dan RLS (isolasi antar workspace dan peran).
 - **Satu fitur per sesi**: rencana → kode → `lint`, `typecheck`, `test` → commit.
-- Tampilan mengikuti prototipe UI (artifact "Connectiv UI Preview"): warna utama teal `#0F5E57`, sidebar gelap `#0E1B1A`, font Plus Jakarta Sans. Token warna ada di `app/globals.css`.
+- Tampilan mengikuti Konsep 2 (minimalis, gaya iOS): hitam `#0A0A0A`, putih, latar `#F2F2F7`, oranye `#FF6B00` hanya untuk yang butuh perhatian, merah redup hanya untuk aksi destruktif; sales dibedakan lewat nama/monogram, bukan warna. Token warna ada di `app/globals.css`.

@@ -84,9 +84,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # Dev server, seed, dan Playwright membaca .env.local (tidak di-commit,
+      # Dev server, seed, dan Playwright membaca .env.test.local (tidak di-commit,
       # hanya ada di runner ini).
-      - name: Tulis .env.local dari rahasia
+      - name: Tulis .env.test.local dari rahasia
         env:
           URL: ${{ secrets.TEST_SUPABASE_URL }}
           PUBLISHABLE: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
@@ -96,9 +96,9 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=$URL"
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE"
             echo "SUPABASE_SECRET_KEY=$SECRET"
-          } > .env.local
-      # Workspace demo + akun QA (password baru tiap run, ke .qa-credentials.json).
-      - run: npm run seed:dev
+          } > .env.test.local
+      # Workspace demo + akun QA (password baru tiap run, ke .qa-credentials.test.json).
+      - run: npm run seed:test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4

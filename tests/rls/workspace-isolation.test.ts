@@ -1,14 +1,16 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { assertNotProductionDb } from "../helpers/production-db";
 
 // Membuktikan isolasi antar workspace dan batas peran langsung di database,
-// memakai project Supabase dev. Setiap run membuat data sendiri lalu
+// memakai project Supabase khusus test. Setiap run membuat data sendiri lalu
 // menghapusnya. Dilewati jika kunci Supabase tidak tersedia (misalnya di CI).
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
+assertNotProductionDb(url);
 const enabled = Boolean(url && publishableKey && secretKey && !secretKey.includes("xxx"));
 
 type TestUser = { id: string; email: string; client: SupabaseClient };

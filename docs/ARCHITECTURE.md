@@ -309,7 +309,7 @@ Kohort: chat dan closing dihitung berdasarkan **tanggal kontak dibuat**, supaya 
 | Staging | `connectiv-dev` | Preview deployment | nomor internal Delegativ |
 | Produksi | `connectiv-prod` | Production | nomor klien pilot |
 
-Migrasi dijalankan dengan `supabase db push` ke project tujuan. Test RLS berjalan terhadap project dev.
+Migrasi dijalankan dengan `supabase db push` ke project tujuan. Test RLS dan E2E berjalan terhadap project khusus test (`connectiv-test`), bukan produksi.
 
 Fungsi Vercel dipin ke region yang sama dengan database lewat `regions` di `vercel.json` (sekarang `icn1` Seoul, sama dengan Supabase dev `ap-northeast-2`; untuk produksi Singapore ganti ke `sin1`). `/api/health` melaporkan `region` dan `db_latency_ms` untuk memeriksanya.
 
