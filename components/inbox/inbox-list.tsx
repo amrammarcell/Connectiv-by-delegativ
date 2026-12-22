@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCheck, MessagesSquare, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { NativeSelect } from "@/components/native-select";
 import { EmptyState, InboxListSkeleton } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useNow } from "@/hooks/use-now";
 import { formatListTime, formatPhone, initials } from "@/lib/format";
 import {
@@ -21,17 +24,15 @@ import {
   type InboxFilters,
   type InboxTab,
 } from "@/lib/inbox-filters";
-import { responseStatus, type Thresholds } from "@/lib/response-time";
+import { responseStatus, type ResponseStatus, type Thresholds } from "@/lib/response-time";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeWithAuth } from "@/lib/supabase/realtime";
 import { cn } from "@/lib/utils";
 import type { Peran } from "@/lib/types";
 import { ALL_NUMBERS, initialNumberTab, numberTabStorageKey, type NumberCounts, type WaNumberInfo } from "@/lib/wa-numbers";
-import { NumberBadge } from "./number-badge";
 import { NumberTabs } from "./number-tabs";
 import { NotificationToggle, showChatNotification } from "./notifications";
-import { CustomerBadge } from "@/components/deals/customer-badge";
-import { ResponseBadge, SourceBadge } from "./response-badge";
+import { WaitPill } from "./response-badge";
 import { INBOX_PAGE_SIZE, type InboxContact, type Lookup } from "./types";
 
 export type InboxRow = InboxContact & { dibaca_pada?: string | null };
@@ -41,7 +42,19 @@ type Option = { id: string; nama: string };
 
 type ListState = { key: string; contacts: InboxContact[]; hasMore: boolean };
 
-const selectClass = "h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm";
+const filterLabelClass = "flex min-w-0 flex-col gap-1 text-xs font-medium text-muted-foreground";
+
+// Waktu di kanan baris: lama menunggu (oranye; pil lembut lewat batas pertama,
+// pil solid jika terlambat) atau jam pesan terakhir (abu-abu).
+function RowTime({ status, at, now }: { status: ResponseStatus | null; at: string | null; now: number }) {
+  if (status?.waiting) return <WaitPill status={status} />;
+  if (!at) return null;
+  return (
+    <span title={status?.long} suppressHydrationWarning className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+      {formatListTime(at, new Date(now))}
+    </span>
+  );
+}
 
 export function InboxList({
   slug,
@@ -347,15 +360,12 @@ export function InboxList({
     [adIds, adNames],
   );
 
+  const memberName = useMemo(() => Object.fromEntries(members.map((m) => [m.id, m.nama])), [members]);
+  const stageName = useMemo(() => Object.fromEntries(stages.map((s) => [s.id, s.nama])), [stages]);
+
   return (
-    <section
-      aria-label="Daftar percakapan"
-      className={cn(
-        "flex min-h-0 min-w-0 flex-col border-r bg-card md:w-[380px] md:shrink-0",
-        contactId ? "hidden md:flex" : "flex flex-1 md:flex-none",
-      )}
-    >
-      <div className="flex flex-col gap-3 border-b p-3 sm:p-4">
+    <section aria-label="Daftar percakapan" className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-col gap-2.5 px-4 pb-3">
         <NumberTabs
           workspaceId={workspaceId}
           numbers={numberList}
@@ -365,15 +375,15 @@ export function InboxList({
           refreshKey={summary}
         />
         <div className="flex gap-2">
-          <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-input px-3 text-muted-foreground focus-within:border-ring">
-            <Search aria-hidden className="size-[18px] shrink-0" />
+          <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-fill px-2.5 text-muted-foreground transition-ios focus-within:bg-card focus-within:ring-2 focus-within:ring-ring pointer-coarse:h-11">
+            <Search aria-hidden className="size-4 shrink-0" />
             <span className="sr-only">Cari nama atau nomor</span>
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama atau nomor"
-              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none"
+              className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-[15px]"
             />
           </label>
           <button
@@ -382,8 +392,8 @@ export function InboxList({
             aria-controls="inbox-filter-panel"
             onClick={() => setShowFilters((v) => !v)}
             className={cn(
-              "relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold",
-              advanced ? "border-primary text-primary" : "border-input text-secondary-foreground",
+              "relative flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-semibold text-foreground transition-ios pointer-coarse:h-11",
+              showFilters ? "bg-card shadow-ios" : "bg-fill hover:bg-[#d8d8de]",
             )}
           >
             <SlidersHorizontal aria-hidden className="size-4" />
@@ -396,7 +406,7 @@ export function InboxList({
           </button>
         </div>
 
-        <div role="group" aria-label="Tampilkan" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
+        <div role="group" aria-label="Tampilkan" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -404,35 +414,39 @@ export function InboxList({
               aria-pressed={filters.tab === t.key}
               onClick={() => navigate({ tab: t.key })}
               className={cn(
-                "min-h-9 shrink-0 rounded-full border px-3 text-[13px] font-semibold whitespace-nowrap",
-                filters.tab === t.key ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-secondary-foreground",
+                "inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap transition-ios pointer-coarse:min-h-11",
+                filters.tab === t.key ? "bg-primary text-primary-foreground" : "bg-card text-label-secondary hover:text-foreground",
               )}
             >
               {t.label}
-              {t.count !== undefined && ` (${t.count.toLocaleString("id-ID")})`}
+              {t.count !== undefined && (
+                <span className={cn("font-medium tabular-nums", filters.tab === t.key ? "text-white/75" : "text-muted-foreground")}>
+                  {t.count.toLocaleString("id-ID")}
+                </span>
+              )}
             </button>
           ))}
         </div>
 
         {showFilters && (
-          <div id="inbox-filter-panel" className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 rounded-xl bg-muted/50 p-2.5">
+          <div id="inbox-filter-panel" className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5 rounded-xl bg-card p-3">
             {Object.keys(numbers).length > 1 && (
-              <label className="col-span-2 flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground">
+              <label className={cn(filterLabelClass, "col-span-2")}>
                 Nomor WhatsApp
-                <select value={filters.nomor} onChange={(e) => selectNumber(e.target.value)} className={selectClass}>
+                <NativeSelect value={filters.nomor} onChange={(e) => selectNumber(e.target.value)} className="w-full min-w-0">
                   <option value="">Semua nomor</option>
                   {Object.entries(numbers).map(([id, label]) => (
                     <option key={id} value={id}>
                       {label}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             )}
             {members.length > 0 && (
-              <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground">
+              <label className={filterLabelClass}>
                 CS
-                <select value={filters.cs} onChange={(e) => navigate({ cs: e.target.value })} className={selectClass}>
+                <NativeSelect value={filters.cs} onChange={(e) => navigate({ cs: e.target.value })} className="w-full min-w-0">
                   <option value="">Semua CS</option>
                   <option value="tanpa">Belum di-assign</option>
                   {members.map((m) => (
@@ -440,56 +454,56 @@ export function InboxList({
                       {m.nama}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             )}
-            <label className={cn("flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground", !members.length && "col-span-2")}>
+            <label className={cn(filterLabelClass, !members.length && "col-span-2")}>
               Stage
-              <select value={filters.stage} onChange={(e) => navigate({ stage: e.target.value })} className={selectClass}>
+              <NativeSelect value={filters.stage} onChange={(e) => navigate({ stage: e.target.value })} className="w-full min-w-0">
                 <option value="">Semua stage</option>
                 {stages.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.nama}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
-            <label className="col-span-2 flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground">
+            <label className={cn(filterLabelClass, "col-span-2")}>
               Iklan
-              <select value={filters.iklan} onChange={(e) => navigate({ iklan: e.target.value })} className={selectClass}>
+              <NativeSelect value={filters.iklan} onChange={(e) => navigate({ iklan: e.target.value })} className="w-full min-w-0">
                 <option value="">Semua iklan</option>
                 {adOptions.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.nama}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
-            <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground">
+            <label className={filterLabelClass}>
               Pesan terakhir dari
-              <input
+              <Input
                 type="date"
                 value={filters.dari}
                 max={filters.sampai || undefined}
                 onChange={(e) => navigate({ dari: e.target.value })}
-                className={selectClass}
+                className="w-full min-w-0"
               />
             </label>
-            <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground">
+            <label className={filterLabelClass}>
               sampai
-              <input
+              <Input
                 type="date"
                 value={filters.sampai}
                 min={filters.dari || undefined}
                 onChange={(e) => navigate({ sampai: e.target.value })}
-                className={selectClass}
+                className="w-full min-w-0"
               />
             </label>
             {advanced > 0 && (
               <button
                 type="button"
                 onClick={() => navigate({ nomor: "", cs: "", stage: "", iklan: "", dari: "", sampai: "" })}
-                className="col-span-2 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold text-primary hover:bg-card"
+                className="col-span-2 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold text-foreground transition-ios hover:bg-muted pointer-coarse:min-h-11"
               >
                 <X aria-hidden className="size-4" />
                 Hapus filter
@@ -498,13 +512,13 @@ export function InboxList({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="-mx-2 flex flex-wrap items-center justify-between gap-x-2">
           <NotificationToggle />
           {!!summary?.belum_dibaca && (
             <button
               type="button"
               onClick={() => void markAllRead()}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-secondary-foreground hover:bg-muted"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-label-secondary transition-ios hover:bg-fill hover:text-foreground pointer-coarse:min-h-11"
             >
               <CheckCheck aria-hidden className="size-4" />
               Tandai semua dibaca
@@ -514,7 +528,7 @@ export function InboxList({
       </div>
 
       {error && (
-        <div role="alert" className="flex items-center justify-between gap-3 border-b bg-[#fef3f2] px-4 py-3 text-[13px] text-[#b42318]">
+        <div role="alert" className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-xl bg-destructive-soft px-4 py-3 text-[13px] text-destructive">
           <span>{error}</span>
           <button
             type="button"
@@ -523,107 +537,113 @@ export function InboxList({
               if (list.key !== key) setAttempt((n) => n + 1);
               else void loadMore();
             }}
-            className="shrink-0 rounded-lg border border-[#fda29b] bg-card px-2.5 py-1 font-semibold"
+            className="min-h-8 shrink-0 rounded-full bg-card px-3 font-semibold text-foreground pointer-coarse:min-h-11"
           >
             Coba lagi
           </button>
         </div>
       )}
 
-      {loading ? (
-        <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        {loading ? (
           <InboxListSkeleton />
-        </div>
-      ) : (
-        <ul className="min-h-0 flex-1 overflow-y-auto" aria-busy={loadingMore}>
-          {list.contacts.map((c) => {
-            const name = c.nama ?? formatPhone(c.nomor_hp);
-            const active = c.id === contactId;
-            const unread = !active && isUnread(c, reads[c.id]);
-            return (
-              <li key={c.id}>
-                <Link
-                  href={`/w/${slug}/inbox/${c.id}${key}`}
-                  aria-current={active ? "page" : undefined}
-                  className={cn("flex gap-3 border-b border-muted px-4 py-3.5 hover:bg-accent/60", active && "bg-accent")}
-                >
-                  <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e0f2f1] text-sm font-bold text-primary">
-                    {initials(name)}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className={cn("truncate text-sm", unread ? "font-bold" : "font-semibold")}>{name}</span>
-                      {c.pesan_terakhir_pada && (
-                        <span
-                          className={cn("text-xs whitespace-nowrap", unread ? "font-semibold text-primary" : "text-muted-foreground")}
-                          suppressHydrationWarning
-                        >
-                          {formatListTime(c.pesan_terakhir_pada, new Date(now))}
-                        </span>
-                      )}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span className={cn("min-w-0 flex-1 truncate text-[13px]", unread ? "font-medium text-foreground" : "text-muted-foreground")}>
-                        {c.arah_pesan_terakhir === "keluar" ? "CS: " : ""}
-                        {c.pesan_terakhir_cuplikan}
-                      </span>
-                      {unread && (
-                        <span className="size-2.5 shrink-0 rounded-full bg-primary">
-                          <span className="sr-only">Belum dibaca</span>
-                        </span>
-                      )}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-1.5" suppressHydrationWarning>
-                      <ResponseBadge status={responseStatus(c, now, thresholds)} />
-                      <SourceBadge sumber={c.sumber} label={adLabel(c.ad_id, c.referral_headline, adNames)} />
-                      <CustomerBadge jumlah={c.jumlah_closing} total={c.total_closing} />
-                      {multiNumber && c.wa_number_id_terakhir && numberById[c.wa_number_id_terakhir] && (
-                        <NumberBadge number={numberById[c.wa_number_id_terakhir]!} />
-                      )}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-          {!list.contacts.length && !error && (
-            <li>
-              {filtered ? (
-                <EmptyState icon={SearchX} title="Tidak ada percakapan yang cocok">
-                  <p>Coba ubah kata kunci atau filter.</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery("");
-                      router.replace(pathname, { scroll: false });
-                    }}
-                    className="mt-3 min-h-9 rounded-lg border px-3 font-semibold text-secondary-foreground hover:bg-muted"
+        ) : (
+          <ul className="overflow-hidden rounded-xl bg-card" aria-busy={loadingMore}>
+            {list.contacts.map((c) => {
+              const name = c.nama ?? formatPhone(c.nomor_hp);
+              const active = c.id === contactId;
+              const unread = !active && isUnread(c, reads[c.id]);
+              const number = multiNumber && c.wa_number_id_terakhir ? numberById[c.wa_number_id_terakhir] : undefined;
+              // Satu baris keterangan: sales · stage · pelanggan lama · iklan.
+              const cs = !number && c.assigned_to ? memberName[c.assigned_to] : undefined;
+              const stage = c.stage_id ? stageName[c.stage_id] : undefined;
+              const source = c.sumber === "ctwa" ? `Iklan ${adLabel(c.ad_id, c.referral_headline, adNames)}` : null;
+              const meta = [cs, stage, c.jumlah_closing ? `${c.jumlah_closing}x order` : null, source].filter(Boolean).join(" · ");
+              return (
+                <li key={c.id} className="group/row">
+                  <Link
+                    href={`/w/${slug}/inbox/${c.id}${key}`}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex gap-3 pl-3 transition-ios focus-visible:-outline-offset-2",
+                      active ? "bg-attention-tint" : "hover:bg-muted/70 active:bg-fill",
+                    )}
                   >
-                    Tampilkan semua
-                  </button>
-                </EmptyState>
-              ) : (
-                <EmptyState icon={MessagesSquare} title="Belum ada percakapan">
-                  Chat yang masuk ke nomor WhatsApp CS akan muncul di sini secara otomatis.
-                </EmptyState>
-              )}
-            </li>
-          )}
-          {list.hasMore && (
-            <li ref={sentinelRef} className="flex justify-center p-3">
-              <button
-                type="button"
-                disabled={loadingMore}
-                onClick={() => void loadMore()}
-                className="min-h-9 rounded-lg border px-3 text-[13px] font-semibold text-secondary-foreground hover:bg-muted disabled:opacity-60"
-              >
-                {loadingMore ? "Memuat…" : "Muat lebih banyak"}
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mt-3 flex size-[46px] shrink-0 items-center justify-center rounded-full text-sm font-semibold text-foreground md:size-[42px]",
+                        active ? "bg-card" : "bg-muted",
+                      )}
+                    >
+                      {initials(name)}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-3 pr-3.5 group-not-last/row:hairline-b">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className={cn("truncate text-base md:text-[15px]", unread ? "font-bold" : "font-semibold")}>{name}</span>
+                        <RowTime status={responseStatus(c, now, thresholds)} at={c.pesan_terakhir_pada} now={now} />
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={cn(
+                            "min-w-0 flex-1 truncate text-sm",
+                            unread ? "font-medium text-foreground" : "text-muted-foreground",
+                          )}
+                        >
+                          {c.arah_pesan_terakhir === "keluar" ? "CS: " : ""}
+                          {c.pesan_terakhir_cuplikan}
+                        </span>
+                        {unread && (
+                          <span className="size-2.5 shrink-0 rounded-full bg-attention">
+                            <span className="sr-only">Belum dibaca</span>
+                          </span>
+                        )}
+                      </span>
+                      {(number || meta) && (
+                        <span className="truncate text-xs text-muted-foreground">
+                          {number && <span data-testid="number-badge">{number.label}</span>}
+                          {number && meta ? " · " : ""}
+                          {meta}
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+            {!list.contacts.length && !error && (
+              <li>
+                {filtered ? (
+                  <EmptyState icon={SearchX} title="Tidak ada percakapan yang cocok">
+                    <p>Coba ubah kata kunci atau filter.</p>
+                    <Button
+                      variant="secondary"
+                      className="mt-3"
+                      onClick={() => {
+                        setQuery("");
+                        router.replace(pathname, { scroll: false });
+                      }}
+                    >
+                      Tampilkan semua
+                    </Button>
+                  </EmptyState>
+                ) : (
+                  <EmptyState icon={MessagesSquare} title="Belum ada percakapan">
+                    Chat yang masuk ke nomor WhatsApp CS akan muncul di sini secara otomatis.
+                  </EmptyState>
+                )}
+              </li>
+            )}
+            {list.hasMore && (
+              <li ref={sentinelRef} className="flex justify-center p-2">
+                <Button variant="ghost" disabled={loadingMore} onClick={() => void loadMore()} className="text-attention-text">
+                  {loadingMore ? "Memuat…" : "Muat lebih banyak"}
+                </Button>
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
-

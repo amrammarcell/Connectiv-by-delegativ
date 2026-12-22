@@ -148,6 +148,7 @@ async function loadOtherThreads(
     contactId: t.contact_id,
     waNumberId: t.wa_number_id,
     assignedTo: t.assigned_to,
+    stageId: t.stage_id,
     notes: counts.get(t.contact_id) ?? 0,
   }));
 }

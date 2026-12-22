@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { InboxHeader } from "@/components/inbox/inbox-header";
+import { InboxColumn } from "@/components/inbox/inbox-header";
 import { InboxList, type InboxRow } from "@/components/inbox/inbox-list";
 import { INBOX_PAGE_SIZE } from "@/components/inbox/types";
 import { InboxShellSkeleton } from "@/components/states";
@@ -12,16 +12,15 @@ import { getMembers, getStages } from "@/lib/workspace-data";
 
 export default function InboxLayout({ children, params }: LayoutProps<"/w/[slug]/inbox">) {
   return (
-    <>
-      <InboxHeader />
-      {/* HP: mengisi sisa layar di antara bar atas dan menu bawah. Laptop: setinggi layar dikurangi header. */}
-      <div className="flex min-h-0 flex-1 md:h-[calc(100dvh-77px)] md:flex-none">
+    // HP: mengisi sisa layar di antara bar atas dan menu bawah. Laptop: setinggi layar.
+    <div className="flex min-h-0 flex-1 md:h-dvh md:flex-none">
+      <InboxColumn>
         <Suspense fallback={<InboxShellSkeleton />}>
           <InboxListLoader params={params} />
         </Suspense>
-        {children}
-      </div>
-    </>
+      </InboxColumn>
+      {children}
+    </div>
   );
 }
 

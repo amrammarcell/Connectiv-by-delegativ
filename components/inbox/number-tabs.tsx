@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { SegmentedControl, SegmentedCount, SegmentedItem } from "@/components/ui/segmented-control";
 import { createClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
-import { numberColor, toNumberCounts, type NumberCounts, type WaNumberInfo } from "@/lib/wa-numbers";
-import { NumberDot } from "./number-badge";
+import { toNumberCounts, type NumberCounts, type WaNumberInfo } from "@/lib/wa-numbers";
 
 // Tab nomor WhatsApp di atas daftar Inbox. Hanya tampil jika workspace punya
 // lebih dari satu nomor. Pilihan menulis filter `nomor` di URL (sama dengan
@@ -42,43 +41,33 @@ export function NumberTabs({
 
   if (numbers.length <= 1) return null;
 
-  const tabs = [{ id: "", label: "Semua nomor", color: null as number | null }, ...numbers.map((n) => ({ id: n.id, label: n.label, color: n.color }))];
+  const tabs = [{ id: "", label: "Semua" }, ...numbers.map((n) => ({ id: n.id, label: n.label }))];
 
   return (
-    <div
-      role="group"
-      aria-label="Nomor WhatsApp"
-      data-testid="number-tabs"
-      className="-mx-3 flex gap-1.5 overflow-x-auto border-b px-3 pb-2.5 [scrollbar-width:none] sm:-mx-4 sm:px-4"
-    >
+    <SegmentedControl aria-label="Nomor WhatsApp" data-testid="number-tabs">
       {tabs.map((t) => {
-        const active = selected === t.id;
         const unread = counts?.[t.id] ?? 0;
-        const c = t.color === null ? null : numberColor(t.color);
         return (
-          <button
+          <SegmentedItem
             key={t.id || "semua"}
-            type="button"
-            aria-pressed={active}
+            active={selected === t.id}
             onClick={() => onSelect(t.id)}
             title={unread ? `${unread.toLocaleString("id-ID")} belum dibaca` : undefined}
-            className={cn(
-              "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-semibold whitespace-nowrap",
-              active ? "border-foreground/70 bg-foreground/[0.04] text-foreground" : "border-transparent text-secondary-foreground hover:bg-muted",
-            )}
-            style={active && c ? { borderColor: c.dot, backgroundColor: c.bg, color: c.text } : undefined}
+            className="min-w-fit flex-auto"
           >
-            {t.color !== null && <NumberDot color={t.color} />}
-            {t.label}
+            <span>
+              {t.label}
+              {!t.id && <span className="sr-only"> nomor</span>}
+            </span>
             {unread > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] text-primary-foreground">
-                {unread.toLocaleString("id-ID")}
+              <SegmentedCount attention>
+                {unread > 999 ? "999+" : unread.toLocaleString("id-ID")}
                 <span className="sr-only"> belum dibaca</span>
-              </span>
+              </SegmentedCount>
             )}
-          </button>
+          </SegmentedItem>
         );
       })}
-    </div>
+    </SegmentedControl>
   );
 }

@@ -4,10 +4,13 @@ import { useState, useTransition } from "react";
 import { cancelDeal, correctDeal } from "@/app/actions/contacts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { AmountInput, ReasonList } from "@/components/deals/deal-fields";
 import {
   ALASAN_LABEL,
-  ALASAN_LOST,
+
   canCancelDeal,
   canCorrectDeal,
   describeRevision,
@@ -21,9 +24,6 @@ import {
 } from "@/lib/deals";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-const fieldClass =
-  "rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 // Riwayat deal di detail kontak: baru/ulang, dikoreksi (dengan riwayat
 // koreksi), dibatalkan; tombol Edit/Batalkan hanya untuk yang berhak.
@@ -49,16 +49,16 @@ export function DealHistory({
   const who = (id: string | null | undefined) => (id ? (people[id] ?? "Pengguna") : "Sistem");
 
   return (
-    <section aria-labelledby="h-deal" className="rounded-xl border bg-card p-5">
-      <h2 id="h-deal" className="text-base font-bold">
+    <section aria-labelledby="h-deal" className="flex flex-col gap-1.5">
+      <h2 id="h-deal" className="type-section-label px-4">
         Riwayat deal
       </h2>
       {message && (
-        <p role="status" className="mt-2 text-[13px] font-semibold text-primary">
+        <p role="status" className="px-4 text-[13px] font-medium text-label-secondary">
           {message}
         </p>
       )}
-      <ul className="mt-3 flex flex-col gap-3">
+      <ul className="flex flex-col rounded-xl bg-card px-4">
         {deals.map((d) => {
           const cancelled = Boolean(d.dibatalkan_pada);
           const kind = kinds[d.id];
@@ -66,28 +66,21 @@ export function DealHistory({
           const canEdit = canCorrectDeal(d, actor, now);
           const canCancel = canCancelDeal(d, actor);
           return (
-            <li key={d.id} data-testid="deal-item" className="flex flex-col gap-0.5 text-sm">
+            <li key={d.id} data-testid="deal-item" className="flex flex-col gap-0.5 py-3 text-sm not-last:hairline-b">
               <span className="flex flex-wrap items-center gap-1.5">
                 <span
                   className={cn(
-                    "font-semibold",
-                    cancelled ? "text-muted-foreground line-through" : d.status === "closing" ? "text-[#05603a]" : "text-[#b42318]",
+                    "text-[15px] font-semibold",
+                    cancelled ? "text-muted-foreground line-through" : d.status === "lost" && "text-destructive",
                   )}
                 >
                   {d.status === "closing" ? `Closing · ${formatRupiah(d.nilai ?? 0)}` : `Lost · ${ALASAN_LABEL[d.alasan_lost!]}`}
                 </span>
                 {kind && (
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-xs font-semibold",
-                      kind === "baru" ? "bg-[#eef4ff] text-[#1d4b8f]" : "bg-[#ecfdf3] text-[#05603a]",
-                    )}
-                  >
-                    {kind === "baru" ? "Order baru" : "Order ulang"}
-                  </span>
+                  <Badge variant="neutral">{kind === "baru" ? "Order baru" : "Order ulang"}</Badge>
                 )}
                 {cancelled && (
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-secondary-foreground">Dibatalkan</span>
+                  <Badge variant="neutral">Dibatalkan</Badge>
                 )}
                 {d.dikoreksi_pada && <span className="text-xs text-muted-foreground">· dikoreksi</span>}
               </span>
@@ -103,7 +96,7 @@ export function DealHistory({
               )}
               {dealRevisions.length > 0 && (
                 <details className="mt-1 text-xs">
-                  <summary className="cursor-pointer font-semibold text-secondary-foreground">
+                  <summary className="cursor-pointer rounded-sm py-1 font-semibold text-label-secondary">
                     Riwayat koreksi ({dealRevisions.length})
                   </summary>
                   <ol className="mt-1.5 flex flex-col gap-1.5 border-l-2 pl-3">
@@ -120,14 +113,14 @@ export function DealHistory({
                 </details>
               )}
               {(canEdit || canCancel) && (
-                <span className="mt-1 flex gap-2">
+                <span className="mt-2 flex gap-2">
                   {canEdit && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => setEditing(d)}>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(d)}>
                       Edit
                     </Button>
                   )}
                   {canCancel && (
-                    <Button type="button" variant="outline" size="sm" className="text-destructive" onClick={() => setCancelling(d)}>
+                    <Button type="button" variant="destructive" size="sm" onClick={() => setCancelling(d)}>
                       Batalkan
                     </Button>
                   )}
@@ -210,59 +203,32 @@ function EditDealDialog({ slug, deal, onClose, onDone }: { slug: string; deal: D
           {deal.status === "closing" ? (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="koreksi-nilai">Nilai transaksi</Label>
-              <div className="flex h-11 items-center gap-2 rounded-lg border border-input px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
-                <span className="font-semibold text-muted-foreground">Rp</span>
-                <input
-                  id="koreksi-nilai"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={amount ? amount.toLocaleString("id-ID") : nilai.replace(/\D/g, "")}
-                  onChange={(e) => {
-                    setNilai(e.target.value);
-                    setError(undefined);
-                  }}
-                  className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none"
-                />
-              </div>
+              <AmountInput
+                id="koreksi-nilai"
+                value={amount ? amount.toLocaleString("id-ID") : nilai.replace(/\D/g, "")}
+                onChange={(e) => {
+                  setNilai(e.target.value);
+                  setError(undefined);
+                }}
+              />
             </div>
           ) : (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-medium">Alasan Lost</legend>
-              {ALASAN_LOST.map((a) => (
-                <label
-                  key={a}
-                  className={cn(
-                    "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm",
-                    alasan === a ? "border-primary bg-accent" : "border-border",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="koreksi-alasan"
-                    value={a}
-                    checked={alasan === a}
-                    onChange={() => setAlasan(a)}
-                    className="size-4 accent-[#0f5e57]"
-                  />
-                  {ALASAN_LABEL[a]}
-                </label>
-              ))}
-            </fieldset>
+            <ReasonList legend="Alasan Lost" name="koreksi-alasan" value={alasan} onChange={setAlasan} />
           )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="koreksi-catatan">Catatan deal (opsional)</Label>
-            <textarea
+            <Textarea
               id="koreksi-catatan"
               rows={2}
               maxLength={500}
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              className={fieldClass}
+
             />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="alasan-koreksi">Alasan koreksi (wajib)</Label>
-            <textarea
+            <Textarea
               id="alasan-koreksi"
               rows={2}
               maxLength={500}
@@ -272,7 +238,7 @@ function EditDealDialog({ slug, deal, onClose, onDone }: { slug: string; deal: D
                 setError(undefined);
               }}
               placeholder="Mis. salah ketik nominal"
-              className={fieldClass}
+
             />
           </div>
           {error && (
@@ -282,7 +248,7 @@ function EditDealDialog({ slug, deal, onClose, onDone }: { slug: string; deal: D
           )}
         </form>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Batal
           </Button>
           <Button type="submit" form="edit-deal-form" disabled={pending || !valid || !changed}>
@@ -327,7 +293,7 @@ function CancelDealDialog({ slug, deal, onClose, onDone }: { slug: string; deal:
           }}
         >
           <Label htmlFor="alasan-batal">Alasan pembatalan (wajib)</Label>
-          <textarea
+          <Textarea
             id="alasan-batal"
             rows={3}
             maxLength={500}
@@ -337,7 +303,7 @@ function CancelDealDialog({ slug, deal, onClose, onDone }: { slug: string; deal:
               setError(undefined);
             }}
             placeholder="Mis. pembeli membatalkan pesanan"
-            className={fieldClass}
+
           />
           {error && (
             <p role="alert" className="text-sm font-semibold text-destructive">
@@ -346,14 +312,14 @@ function CancelDealDialog({ slug, deal, onClose, onDone }: { slug: string; deal:
           )}
         </form>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Kembali
           </Button>
           <Button
             type="submit"
             form="cancel-deal-form"
             disabled={pending || !alasan.trim()}
-            className="bg-destructive text-white hover:bg-destructive/90"
+            variant="destructive"
           >
             {pending ? "Menyimpan…" : "Batalkan deal"}
           </Button>

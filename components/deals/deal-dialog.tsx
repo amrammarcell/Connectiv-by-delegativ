@@ -5,7 +5,9 @@ import { closeContact } from "@/app/actions/contacts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { ALASAN_LABEL, ALASAN_LOST, formatRupiah, parseRupiah, type AlasanLost, type DealStatus } from "@/lib/deals";
+import { Textarea } from "@/components/ui/textarea";
+import { AmountInput, ReasonList } from "@/components/deals/deal-fields";
+import { ALASAN_LABEL, formatRupiah, parseRupiah, type AlasanLost, type DealStatus } from "@/lib/deals";
 import { cn } from "@/lib/utils";
 
 export function DealDialog({
@@ -96,64 +98,41 @@ export function DealDialog({
           {kind === "closing" && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="nilai">Nilai transaksi (wajib)</Label>
-              <div className="flex h-11 items-center gap-2 rounded-lg border border-input px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
-                <span className="font-semibold text-muted-foreground">Rp</span>
-                <input
-                  ref={amountRef}
-                  id="nilai"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="0"
-                  value={amount ? amount.toLocaleString("id-ID") : nilai.replace(/\D/g, "")}
-                  onChange={(e) => {
-                    setNilai(e.target.value);
-                    setError(undefined);
-                  }}
-                  className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none"
-                />
-              </div>
+              <AmountInput
+                ref={amountRef}
+                id="nilai"
+                placeholder="0"
+                value={amount ? amount.toLocaleString("id-ID") : nilai.replace(/\D/g, "")}
+                onChange={(e) => {
+                  setNilai(e.target.value);
+                  setError(undefined);
+                }}
+              />
             </div>
           )}
 
           {kind === "lost" && (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-medium">Alasan Lost (wajib)</legend>
-              {ALASAN_LOST.map((a) => (
-                <label
-                  key={a}
-                  className={cn(
-                    "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm",
-                    alasan === a ? "border-primary bg-accent" : "border-border",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="alasan"
-                    value={a}
-                    checked={alasan === a}
-                    onChange={() => {
-                      setAlasan(a);
-                      setError(undefined);
-                    }}
-                    className="size-4 accent-[#0f5e57]"
-                  />
-                  {ALASAN_LABEL[a]}
-                </label>
-              ))}
-            </fieldset>
+            <ReasonList
+              legend="Alasan Lost (wajib)"
+              name="alasan"
+              value={alasan}
+              onChange={(a) => {
+                setAlasan(a);
+                setError(undefined);
+              }}
+            />
           )}
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="catatan">
               Catatan {kind === "lost" && alasan === "lainnya" ? "(wajib)" : "(opsional)"}
             </Label>
-            <textarea
+            <Textarea
               id="catatan"
               rows={2}
               maxLength={500}
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              className="rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
           </div>
 
@@ -165,14 +144,14 @@ export function DealDialog({
         </form>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
             Batal
           </Button>
           <Button
             type="submit"
             form="deal-form"
             disabled={pending || !ready}
-            className={kind === "lost" ? "bg-destructive text-white hover:bg-destructive/90" : undefined}
+            variant={kind === "lost" ? "destructive" : "default"}
           >
             {pending ? "Menyimpan…" : kind === "lost" ? "Simpan sebagai Lost" : repeat ? "Simpan order ulang" : "Simpan Closing"}
           </Button>
@@ -200,14 +179,14 @@ export function DealButtons({
   const [message, setMessage] = useState<string>();
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      <Button type="button" className="h-9" onClick={() => setKind("closing")}>
+      <Button type="button" className="flex-1" onClick={() => setKind("closing")}>
         {repeat ? "Order ulang" : "Tandai Closing"}
       </Button>
-      <Button type="button" variant="outline" className="h-9 text-destructive" onClick={() => setKind("lost")}>
+      <Button type="button" variant="outline" className="flex-1 text-destructive" onClick={() => setKind("lost")}>
         Tandai Lost
       </Button>
       {message && (
-        <span role="status" className="text-[13px] font-semibold text-primary">
+        <span role="status" className="basis-full text-[13px] font-medium text-label-secondary">
           {message}
         </span>
       )}

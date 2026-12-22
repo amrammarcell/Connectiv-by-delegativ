@@ -39,9 +39,12 @@ export function responseStatus(
   return null;
 }
 
+// merah = terlambat (oranye solid), kuning = menunggu lewat batas pertama
+// (oranye lembut), hijau = baru menunggu (teks oranye di abu-abu),
+// netral = sudah dibalas (abu-abu). Nama level mengikuti kolom batas di database.
 export const LEVEL_CLASS: Record<ResponseLevel, string> = {
-  merah: "bg-[#fef3f2] text-[#b42318]",
-  kuning: "bg-[#fef0c7] text-[#93370d]",
-  hijau: "bg-[#ecfdf3] text-[#067647]",
+  merah: "bg-attention text-attention-foreground",
+  kuning: "bg-attention-soft text-attention-soft-foreground",
+  hijau: "bg-muted text-attention-text",
   netral: "bg-muted text-muted-foreground",
 };

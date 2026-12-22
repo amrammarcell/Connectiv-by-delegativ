@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { assignContact, moveContactStage } from "@/app/actions/contacts";
+import { NativeSelect } from "@/components/native-select";
+import { Badge } from "@/components/ui/badge";
+import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
 import { PERAN_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { Member, Stage } from "@/lib/workspace-data";
 
-const selectClass =
-  "h-9 rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60";
 
 function useAction() {
   const [pending, startTransition] = useTransition();
@@ -42,12 +43,12 @@ export function AssignSelect({
   }
   return (
     <span className={cn("flex flex-col gap-1", className)}>
-      <select
+      <NativeSelect
         aria-label="Assign ke CS"
         value={value ?? ""}
         disabled={pending}
         onChange={(e) => run(() => assignContact(slug, contactId, e.target.value || null))}
-        className={selectClass}
+        className="w-full"
       >
         <option value="">Belum di-assign</option>
         {members.map((m) => (
@@ -55,13 +56,57 @@ export function AssignSelect({
             {m.nama} · {PERAN_LABEL[m.peran]}
           </option>
         ))}
-      </select>
+      </NativeSelect>
       {error && (
         <span role="alert" className="text-xs font-medium text-destructive">
           {error}
         </span>
       )}
     </span>
+  );
+}
+
+// Stage sebagai langkah bersegmen (laptop, header percakapan). Aksinya sama
+// dengan StageSelect; tombol Closing/Lost tetap lewat dialog deal.
+export function StageSteps({
+  slug,
+  contactId,
+  value,
+  stages,
+  className,
+}: {
+  slug: string;
+  contactId: string;
+  value: string | null;
+  stages: Stage[];
+  className?: string;
+}) {
+  const { pending, error, run } = useAction();
+  const current = stages.find((s) => s.id === value);
+  if (current && current.tipe !== "normal") return null;
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <SegmentedControl aria-label="Pindah stage" aria-busy={pending} className="bg-muted">
+        {stages
+          .filter((s) => s.tipe === "normal")
+          .map((s) => (
+            <SegmentedItem
+              key={s.id}
+              active={s.id === value}
+              disabled={pending}
+              onClick={() => s.id !== value && run(() => moveContactStage(slug, contactId, s.id))}
+              className="min-h-7 min-w-fit flex-auto px-2.5 text-xs data-active:bg-primary data-active:text-primary-foreground data-active:shadow-none"
+            >
+              {s.nama}
+            </SegmentedItem>
+          ))}
+      </SegmentedControl>
+      {error && (
+        <span role="alert" className="text-xs font-medium text-destructive">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -84,25 +129,19 @@ export function StageSelect({
   // Kontak yang sudah Closing/Lost tidak dipindah dari sini.
   if (current && current.tipe !== "normal") {
     return (
-      <span
-        className={cn(
-          "w-fit rounded-lg px-2.5 py-1.5 text-[13px] font-semibold",
-          current.tipe === "closing" ? "bg-[#ecfdf3] text-[#05603a]" : "bg-[#fef3f2] text-[#b42318]",
-          className,
-        )}
-      >
+      <Badge variant={current.tipe === "closing" ? "default" : "destructive"} className={className}>
         {current.nama}
-      </span>
+      </Badge>
     );
   }
   return (
     <span className={cn("flex flex-col gap-1", className)}>
-      <select
+      <NativeSelect
         aria-label="Stage"
         value={value ?? ""}
         disabled={pending}
         onChange={(e) => run(() => moveContactStage(slug, contactId, e.target.value))}
-        className={selectClass}
+        className="w-full"
       >
         {stages
           .filter((s) => s.tipe === "normal")
@@ -111,7 +150,7 @@ export function StageSelect({
               {s.nama}
             </option>
           ))}
-      </select>
+      </NativeSelect>
       {error && (
         <span role="alert" className="text-xs font-medium text-destructive">
           {error}

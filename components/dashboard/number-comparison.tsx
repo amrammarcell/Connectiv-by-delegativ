@@ -1,4 +1,4 @@
-import { NumberDot } from "@/components/inbox/number-badge";
+import { NumberMonogram } from "@/components/inbox/number-badge";
 import { formatRupiah } from "@/lib/deals";
 import { formatDuration } from "@/lib/response-time";
 import { createClient } from "@/lib/supabase/server";
@@ -66,7 +66,7 @@ export async function NumberComparisonTable({
               <tr key={r.number?.id ?? "lainnya"} className="border-t text-right">
                 <th scope="row" className="py-2 text-left font-semibold">
                   <span className="inline-flex items-center gap-1.5">
-                    {r.number ? <NumberDot color={r.number.color} /> : null}
+                    {r.number ? <NumberMonogram label={r.number.label} /> : null}
                     {r.number?.label ?? "Nomor dihapus / tidak diketahui"}
                   </span>
                 </th>

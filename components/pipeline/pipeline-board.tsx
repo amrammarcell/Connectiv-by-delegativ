@@ -18,13 +18,15 @@ import { GripVertical } from "lucide-react";
 import { moveContactStage } from "@/app/actions/contacts";
 import { CustomerBadge } from "@/components/deals/customer-badge";
 import { DealDialog } from "@/components/deals/deal-dialog";
-import { NumberBadge, NumberDot } from "@/components/inbox/number-badge";
-import { ResponseBadge, SourceBadge } from "@/components/inbox/response-badge";
+import { Button } from "@/components/ui/button";
+import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
+import { NumberBadge, NumberMonogram } from "@/components/inbox/number-badge";
+import { SourceBadge, WaitPill } from "@/components/inbox/response-badge";
 import type { InboxContact, Lookup } from "@/components/inbox/types";
 import { adLabel } from "@/lib/inbox-filters";
 import { useNow } from "@/hooks/use-now";
 import { ALASAN_LABEL, formatRupiah, latestDealByContact, type Deal, type DealStatus } from "@/lib/deals";
-import { formatPhone, initials } from "@/lib/format";
+import { formatPhone } from "@/lib/format";
 import {
   applyThreadChange,
   cardForThread,
@@ -50,16 +52,10 @@ import { cn } from "@/lib/utils";
 import type { WaNumberInfo } from "@/lib/wa-numbers";
 import type { Member, Stage } from "@/lib/workspace-data";
 
-const STAGE_DOT: Record<number, string> = { 0: "#98a2b3", 1: "#2e90fa", 2: "#7a5af8", 3: "#f79009" };
+
 // Jeda sebelum pembaruan realtime digabung (impor riwayat bisa mengirim
 // ribuan event berturut-turut).
 const REALTIME_DEBOUNCE_MS = 800;
-
-function dotColor(stage: Stage, index: number) {
-  if (stage.tipe === "closing") return "#12b76a";
-  if (stage.tipe === "lost") return "#f04438";
-  return STAGE_DOT[index % 4];
-}
 
 type RealtimeContact = InboxContact & { dibuat_pada?: string | null };
 
@@ -364,49 +360,40 @@ export function PipelineBoard({
   const closingTotal = stages.reduce((sum, s) => sum + (s.tipe === "closing" ? (counts[s.id]?.nilai ?? 0) : 0), 0);
   const riwayatCount = firstStageId ? (counts[firstStageId]?.riwayat ?? 0) : 0;
 
-  const chip = (active: boolean) =>
-    cn(
-      "flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold",
-      active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-secondary-foreground",
-    );
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-3 sm:px-7 sm:pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pt-1 sm:px-7">
         <p className="text-[13px] text-muted-foreground" data-testid="pipeline-summary">
           {activeCount.toLocaleString("id-ID")} kontak aktif · {formatRupiah(closingTotal)} closing · seret kartu atau pakai tombol di kartu
         </p>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
           {canFilterByCs && members.length > 0 && (
-            <div role="group" aria-label="Filter CS" className="-mx-3 flex w-[calc(100%+1.5rem)] gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0 [&>*]:shrink-0">
+            <SegmentedControl aria-label="Filter CS" className="sm:w-auto sm:max-w-[min(640px,70vw)]">
               {[{ id: "", nama: "Semua" }, ...members].map((m) => (
-                <button
+                <SegmentedItem
                   key={m.id || "semua"}
-                  type="button"
-                  aria-pressed={filters.cs === m.id}
+                  active={filters.cs === m.id}
                   onClick={() => applyFilters({ ...filters, cs: m.id })}
-                  className={chip(filters.cs === m.id)}
+                  className="min-w-fit flex-auto"
                 >
                   {m.nama}
-                </button>
+                </SegmentedItem>
               ))}
-            </div>
+            </SegmentedControl>
           )}
           {multiNumber && (
-            <div role="group" aria-label="Filter nomor WhatsApp" className="-mx-3 flex w-[calc(100%+1.5rem)] gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0 [&>*]:shrink-0">
-              {[{ id: "", label: "Semua nomor", color: null as number | null }, ...numbers].map((n) => (
-                <button
+            <SegmentedControl aria-label="Filter nomor WhatsApp" className="sm:w-auto sm:max-w-[min(640px,70vw)]">
+              {[{ id: "", label: "Semua nomor" }, ...numbers].map((n) => (
+                <SegmentedItem
                   key={n.id || "semua"}
-                  type="button"
-                  aria-pressed={filters.nomor === n.id}
+                  active={filters.nomor === n.id}
                   onClick={() => applyFilters({ ...filters, nomor: n.id })}
-                  className={chip(filters.nomor === n.id)}
+                  className="min-w-fit flex-auto"
                 >
-                  {n.color !== null && <NumberDot color={n.color} />}
                   {n.label}
-                </button>
+                </SegmentedItem>
               ))}
-            </div>
+            </SegmentedControl>
           )}
         </div>
       </div>
@@ -415,8 +402,9 @@ export function PipelineBoard({
         role="status"
         aria-live="polite"
         className={cn(
-          "mx-4 mt-3 min-h-0 text-[13px] font-semibold sm:mx-7",
-          message?.tone === "error" ? "text-destructive" : "text-primary",
+          "mx-4 min-h-0 text-[13px] font-medium sm:mx-7",
+          message && "mt-3",
+          message?.tone === "error" ? "text-destructive" : "text-label-secondary",
         )}
       >
         {message?.text}
@@ -434,12 +422,12 @@ export function PipelineBoard({
         <div
           aria-busy={reloading}
           className={cn(
-            "min-h-0 flex-1 snap-x snap-mandatory scroll-px-3 overflow-x-auto px-3 pt-3 pb-6 transition-opacity sm:snap-none sm:px-7",
+            "min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 overflow-x-auto px-4 pt-4 pb-6 transition-opacity sm:snap-none sm:px-7",
             reloading && "opacity-60",
           )}
         >
-          <div className="grid auto-cols-[82vw] grid-flow-col gap-3 sm:auto-cols-[minmax(210px,1fr)] sm:gap-3.5 lg:min-w-[1320px]">
-            {stages.map((stage, index) => {
+          <div className="grid auto-cols-[82vw] grid-flow-col gap-3 sm:auto-cols-[minmax(250px,1fr)]">
+            {stages.map((stage) => {
               const cards = cardsForStage(contacts, stage.id).filter((c) => matchesFilters(c, filters));
               const position = normalStages.findIndex((s) => s.id === stage.id);
               const total = counts[stage.id]?.total ?? cards.length;
@@ -448,7 +436,7 @@ export function PipelineBoard({
                 <StageColumn
                   key={stage.id}
                   stage={stage}
-                  color={dotColor(stage, index)}
+
                   count={total}
                   empty={cards.length === 0}
                   total={stage.tipe === "closing" ? counts[stage.id]?.nilai : undefined}
@@ -460,7 +448,7 @@ export function PipelineBoard({
                         data-testid="riwayat-toggle"
                         onClick={() => applyFilters({ ...filters, riwayat: !filters.riwayat })}
                         title="Kontak dari impor riwayat chat yang belum pernah chat lagi sejak nomor tersambung"
-                        className="mx-1 w-fit text-left text-xs font-semibold text-primary hover:underline"
+                        className="-my-1 min-h-8 w-fit rounded-md px-1 text-left text-[13px] font-semibold text-attention-text hover:underline pointer-coarse:min-h-11"
                       >
                         {filters.riwayat
                           ? `Sembunyikan ${riwayatCount.toLocaleString("id-ID")} dari riwayat chat`
@@ -482,7 +470,7 @@ export function PipelineBoard({
                       threads={c.threads.map((t) => ({
                         id: t.id,
                         label: threadLabel(t),
-                        color: t.wa_number_id ? numberById[t.wa_number_id]?.color : undefined,
+
                         stage: t.stage_id ? stageById[t.stage_id]?.nama : undefined,
                       }))}
                       status={stage.tipe === "normal" ? responseStatus(c, now, thresholds) : null}
@@ -492,14 +480,14 @@ export function PipelineBoard({
                     />
                   ))}
                   {hasMore && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
                       onClick={() => loadMore(stage.id)}
                       disabled={loadingStage === stage.id}
-                      className="min-h-9 rounded-lg border border-input bg-card px-3 text-xs font-semibold text-secondary-foreground hover:bg-muted disabled:opacity-60"
+                      className="text-[13px] text-attention-text"
                     >
                       {loadingStage === stage.id ? "Memuat…" : `Muat lebih (${(total - cards.length).toLocaleString("id-ID")} lagi)`}
-                    </button>
+                    </Button>
                   )}
                 </StageColumn>
               );
@@ -508,7 +496,7 @@ export function PipelineBoard({
         </div>
         <DragOverlay>
           {activeContact ? (
-            <div className="rotate-2 rounded-xl border bg-card p-3 text-sm font-semibold shadow-lg">
+            <div className="rotate-2 rounded-xl bg-card px-3.5 py-3 text-[15px] font-semibold shadow-float motion-reduce:rotate-0">
               {activeContact.nama ?? formatPhone(activeContact.nomor_hp)}
             </div>
           ) : null}
@@ -536,7 +524,6 @@ export function PipelineBoard({
 
 function StageColumn({
   stage,
-  color,
   count,
   empty,
   total,
@@ -544,7 +531,6 @@ function StageColumn({
   children,
 }: {
   stage: Stage;
-  color: string;
   count: number;
   empty: boolean;
   total?: number;
@@ -557,22 +543,22 @@ function StageColumn({
       ref={setNodeRef}
       aria-label={stage.nama}
       className={cn(
-        "flex min-h-[420px] snap-start flex-col gap-2.5 rounded-2xl p-2.5 transition-colors sm:min-h-[520px]",
-        stage.tipe === "normal" ? "bg-[#eef1f4]" : "bg-[#f0f2f5]",
-        isOver && "bg-accent ring-2 ring-primary/40",
+        "flex min-h-[420px] snap-start flex-col gap-2 rounded-2xl transition-ios sm:min-h-[520px]",
+        isOver && "bg-fill/70 ring-2 ring-primary ring-offset-4 ring-offset-background",
       )}
     >
-      <div className="flex items-center gap-2 px-1 pt-1">
-        <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />
-        <h2 className="text-sm font-bold">{stage.nama}</h2>
-        <span data-testid="stage-count" className="rounded-full border bg-card px-2 text-xs text-muted-foreground">
-          {count.toLocaleString("id-ID")}
+      <div className="flex min-h-6 items-baseline justify-between gap-2 px-1">
+        <h2 className="min-w-0 truncate text-[13px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">{stage.nama}</h2>
+        <span className="flex shrink-0 items-baseline gap-1.5 text-[13px]">
+          {total ? <span className="font-medium text-muted-foreground tabular-nums">{formatRupiah(total)}</span> : null}
+          <span data-testid="stage-count" className="font-bold tabular-nums">
+            {count.toLocaleString("id-ID")}
+          </span>
         </span>
-        {total ? <span className="ml-auto text-xs font-semibold text-[#05603a]">{formatRupiah(total)}</span> : null}
       </div>
       {notice}
       {children}
-      {empty && <p className="px-2 py-4 text-center text-[13px] text-muted-foreground">Belum ada kontak</p>}
+      {empty && <p className="rounded-xl border border-dashed border-separator px-3 py-6 text-center text-[13px] text-muted-foreground">Belum ada kontak</p>}
     </section>
   );
 }
@@ -599,7 +585,7 @@ function ContactCard({
   adName: string;
   number: WaNumberInfo | undefined;
   // Semua thread pelanggan; yang pertama = thread utama (yang dipindah).
-  threads: { id: string; label: string; color: number | undefined; stage: string | undefined }[];
+  threads: { id: string; label: string; stage: string | undefined }[];
   status: ReturnType<typeof responseStatus>;
   nextStage: Stage | undefined;
   onMove: (stageId: string) => void;
@@ -616,92 +602,76 @@ function ContactCard({
       data-threads={threads.length}
       ref={setNodeRef}
       className={cn(
-        "flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]",
+        "flex flex-col gap-1.5 rounded-xl bg-card px-3.5 py-3",
         isDragging && "opacity-40",
       )}
     >
-      <div className="flex items-start gap-2">
+      <div className="flex min-h-7 items-center gap-1.5">
         {active && (
           <button
             type="button"
             aria-label={multi && primary ? `Seret thread ${primary.label} (${name})` : `Seret ${name}`}
-            className="-ml-1 flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
+            className="relative -ml-2 flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground transition-ios hover:bg-muted active:cursor-grabbing pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
             {...attributes}
             {...listeners}
           >
             <GripVertical aria-hidden className="size-4" />
           </button>
         )}
-        <Link href={`/w/${slug}/inbox/${contact.id}`} className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground hover:underline">
+        <Link href={`/w/${slug}/inbox/${contact.id}`} className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground hover:underline">
           {name}
         </Link>
-        <span
-          title={assignee ? `Di-assign ke ${assignee}` : "Belum di-assign"}
-          className={cn(
-            "flex size-6.5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
-            assignee ? "bg-[#dcebfe] text-[#1d4b8f]" : "border border-dashed text-muted-foreground",
-          )}
-        >
-          {assignee ? initials(assignee) : "?"}
-        </span>
+        <WaitPill status={status} />
       </div>
       <SourceBadge sumber={contact.sumber} label={adName} />
       <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} />
       {multi ? (
-        <ul aria-label="Sales yang menangani" className="flex flex-col gap-1">
+        <ul aria-label="Sales yang menangani" className="flex flex-wrap gap-1">
           {threads.map((t, i) => (
-            <li key={t.id} data-testid="thread-chip" className="flex min-w-0 items-center gap-1.5 text-xs">
-              {t.color !== undefined ? <NumberDot color={t.color} /> : <span aria-hidden className="size-2 shrink-0 rounded-full bg-border" />}
-              <Link href={`/w/${slug}/inbox/${t.id}`} className={cn("min-w-0 truncate hover:underline", i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
-                {t.label} · {t.stage ?? "—"}
+            <li key={t.id} data-testid="thread-chip" className="flex max-w-full min-w-0">
+              <Link
+                href={`/w/${slug}/inbox/${t.id}`}
+                className={cn(
+                  "relative inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-muted py-1 pr-2.5 pl-1 text-xs transition-ios hover:bg-fill pointer-coarse:py-2 pointer-coarse:pl-2",
+                  i === 0 ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
+                )}
+              >
+                <NumberMonogram label={t.label} />
+                <span className="truncate">
+                  {t.label} · {t.stage ?? "—"}
+                </span>
               </Link>
             </li>
           ))}
         </ul>
       ) : (
-        number && <NumberBadge number={number} className="w-fit" />
+        number && <NumberBadge number={number} />
       )}
-      {status?.waiting && (
-        <span suppressHydrationWarning>
-          <ResponseBadge status={status} />
-        </span>
-      )}
+      <span className="truncate text-xs text-muted-foreground">{assignee ? `CS ${assignee}` : "Belum di-assign"}</span>
       {stage.tipe === "closing" && deal?.nilai ? (
-        <span className="text-[13px] font-bold text-[#05603a]">{formatRupiah(deal.nilai)}</span>
+        <span className="text-sm font-bold tabular-nums">{formatRupiah(deal.nilai)}</span>
       ) : null}
       {stage.tipe === "lost" && deal?.alasan_lost ? (
-        <span className="text-[13px] font-bold text-[#b42318]">{ALASAN_LABEL[deal.alasan_lost]}</span>
+        <span className="text-[13px] font-semibold text-destructive">{ALASAN_LABEL[deal.alasan_lost]}</span>
       ) : null}
       {active && (
-        <div className="flex flex-wrap gap-1.5 border-t pt-2">
+        <div className="flex flex-wrap gap-1.5 pt-1">
           {multi && primary && (
-            <span data-testid="primary-thread-note" className="w-full text-[11px] text-muted-foreground">
+            <span data-testid="primary-thread-note" className="w-full text-xs text-muted-foreground">
               Pindahkan thread {primary.label}
             </span>
           )}
           {nextStage && (
-            <button
-              type="button"
-              onClick={() => onMove(nextStage.id)}
-              className="min-h-9 flex-auto rounded-lg border border-input bg-card px-2 text-xs font-semibold text-secondary-foreground hover:bg-muted"
-            >
+            <Button variant="secondary" size="xs" onClick={() => onMove(nextStage.id)} className="flex-auto bg-muted">
               Ke {nextStage.nama}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={() => onDeal("closing")}
-            className="min-h-9 flex-auto rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-          >
+          <Button size="xs" onClick={() => onDeal("closing")} className="flex-auto">
             {contact.jumlah_closing > 0 ? "Order ulang" : "Closing"}
-          </button>
-          <button
-            type="button"
-            onClick={() => onDeal("lost")}
-            className="min-h-9 flex-auto rounded-lg border border-input bg-card px-2 text-xs font-semibold text-destructive hover:bg-[#fef3f2]"
-          >
+          </Button>
+          <Button variant="destructive" size="xs" onClick={() => onDeal("lost")} className="flex-auto">
             Lost
-          </button>
+          </Button>
         </div>
       )}
     </article>
