@@ -2,9 +2,11 @@
 
 import Form from "next/form";
 import { useEffect, useId, useRef, useState } from "react";
-import { CalendarRange } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { SegmentedItem } from "@/components/ui/segmented-control";
 import { MAX_RANGE_DAYS, validateCustomRange } from "@/lib/dashboard";
-import { cn } from "@/lib/utils";
+
 
 // Tombol "Kustom" + panel pilih tanggal (input date bawaan browser, ramah HP).
 // Menerapkan lewat form GET (?dari=&sampai=) sehingga tautan bisa dibagikan
@@ -49,29 +51,27 @@ export function CustomRange({
 
   return (
     <div ref={wrapper} className="contents">
-      <button
-        type="button"
+      <SegmentedItem
+        active={active}
         aria-expanded={open}
         aria-controls={panelId}
+        // Sejajar dengan tautan rentang: halaman aktif, bukan tombol tekan.
+        aria-pressed={undefined}
         aria-current={active ? "page" : undefined}
         onClick={() => {
           setOpen((v) => !v);
           setError(null);
         }}
-        className={cn(
-          "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold",
-          active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-secondary-foreground",
-        )}
+        className="min-w-fit flex-auto"
       >
-        <CalendarRange aria-hidden className="size-3.5" />
         Kustom
-      </button>
+      </SegmentedItem>
       {open && (
         <div
           id={panelId}
           role="dialog"
           aria-label="Pilih rentang tanggal"
-          className="absolute top-full left-0 z-30 mt-2 w-full max-w-sm rounded-xl border bg-card p-4 shadow-lg"
+          className="absolute top-full left-0 z-30 mt-2 w-full max-w-sm rounded-2xl bg-popover p-4 shadow-float duration-150 animate-in fade-in-0 slide-in-from-top-1 xl:right-0 xl:left-auto"
         >
           <Form
             action={action}
@@ -92,9 +92,9 @@ export function CustomRange({
               <input key={name} type="hidden" name={name} value={value} />
             ))}
             <div className="grid grid-cols-2 gap-2.5">
-              <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground">
+              <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-muted-foreground">
                 Dari tanggal
-                <input
+                <Input
                   type="date"
                   name="dari"
                   required
@@ -104,12 +104,12 @@ export function CustomRange({
                     setStart(e.target.value);
                     setError(null);
                   }}
-                  className="h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-sm font-normal text-foreground"
+                  className="h-11 px-2.5"
                 />
               </label>
-              <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground">
+              <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-muted-foreground">
                 Sampai tanggal
-                <input
+                <Input
                   type="date"
                   name="sampai"
                   required
@@ -120,30 +120,21 @@ export function CustomRange({
                     setEnd(e.target.value);
                     setError(null);
                   }}
-                  className="h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-sm font-normal text-foreground"
+                  className="h-11 px-2.5"
                 />
               </label>
             </div>
             <p className="text-xs text-muted-foreground">Zona waktu WIB · maksimal {MAX_RANGE_DAYS} hari.</p>
             {error && (
-              <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
+              <p role="alert" className="rounded-[10px] bg-destructive-soft px-3 py-2 text-[13px] text-destructive">
                 {error}
               </p>
             )}
             <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="inline-flex h-9 items-center rounded-lg px-3 text-[13px] font-semibold text-secondary-foreground hover:bg-muted"
-              >
+              <Button variant="secondary" onClick={() => setOpen(false)}>
                 Batal
-              </button>
-              <button
-                type="submit"
-                className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
-              >
-                Terapkan
-              </button>
+              </Button>
+              <Button type="submit">Terapkan</Button>
             </div>
           </Form>
         </div>

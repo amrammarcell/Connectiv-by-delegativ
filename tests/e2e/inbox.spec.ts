@@ -87,11 +87,13 @@ test.describe("Owner", () => {
   test("pindah stage tersimpan", async ({ page }) => {
     const contact = await newContact("stage");
     const conversation = await openConversation(page, contact.nama);
-    const stage = conversation.getByRole("combobox", { name: "Stage" });
+    // Laptop: stage berupa langkah bersegmen di header percakapan (HP: dropdown, lihat mobile.spec).
+    const steps = conversation.getByRole("group", { name: "Pindah stage" });
 
-    const options = await stage.locator("option").allTextContents();
+    const options = await steps.getByRole("button").allTextContents();
     expect(options.length).toBeGreaterThan(1);
-    await stage.selectOption({ label: options[1] });
+    await expect(steps.getByRole("button", { name: options[0], exact: true })).toHaveAttribute("aria-pressed", "true");
+    await steps.getByRole("button", { name: options[1], exact: true }).click();
 
     await expect
       .poll(async () => {
@@ -100,9 +102,8 @@ test.describe("Owner", () => {
       })
       .toBe(options[1]);
     await page.reload();
-    await expect(page.getByRole("region", { name: "Percakapan", exact: true }).getByRole("combobox", { name: "Stage" })).toHaveValue(
-      await stage.inputValue(),
-    );
+    await expect(steps.getByRole("button", { name: options[1], exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(steps.locator('[aria-pressed="true"]')).toHaveCount(1);
   });
 
   test("dialog Closing mewajibkan nilai lalu mencatat deal", async ({ page }) => {
@@ -120,7 +121,8 @@ test.describe("Owner", () => {
     await expect
       .poll(async () => (await admin.from("deals").select("status, nilai").eq("contact_id", contact.id).maybeSingle()).data)
       .toMatchObject({ status: "closing", nilai: 1_500_000 });
-    // Kontak Closing tidak bisa dipindah lagi dari dropdown; tombol Closing/Lost hilang.
+    // Kontak Closing tidak bisa dipindah lagi; pilihan stage dan tombol Closing/Lost hilang.
+    await expect(conversation.getByRole("group", { name: "Pindah stage" })).toBeHidden();
     await expect(conversation.getByRole("combobox", { name: "Stage" })).toBeHidden();
     await expect(conversation.getByRole("button", { name: "Tandai Closing" })).toBeHidden();
   });
@@ -142,6 +144,7 @@ test.describe("Owner", () => {
     await expect
       .poll(async () => (await admin.from("deals").select("status, alasan_lost").eq("contact_id", contact.id).maybeSingle()).data)
       .toMatchObject({ status: "lost", alasan_lost: "harga" });
+    await expect(conversation.getByRole("group", { name: "Pindah stage" })).toBeHidden();
     await expect(conversation.getByRole("combobox", { name: "Stage" })).toBeHidden();
   });
 });

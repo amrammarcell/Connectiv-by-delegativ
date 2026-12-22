@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CalendarDays, Lightbulb } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { AdsTable } from "@/components/dashboard/ads-table";
 import { CustomRange } from "@/components/dashboard/custom-range";
-import { NumberComparisonTable } from "@/components/dashboard/number-comparison";
+import { NumberComparisonTable, SlowDuration } from "@/components/dashboard/number-comparison";
 import { FilterForm } from "@/components/filter-form";
+import { NativeSelect } from "@/components/native-select";
+import { Notice, SectionCard } from "@/components/section-card";
+import { buttonVariants } from "@/components/ui/button";
+import { SegmentedControl, SegmentedItem, segmentedTrackClass } from "@/components/ui/segmented-control";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DashboardSkeleton } from "@/components/states";
 import { PageHeader } from "@/components/page-header";
 import { logPageVisit } from "@/lib/activity";
@@ -60,9 +65,7 @@ async function DashboardContent({
   const [access, numbers] = await Promise.all([requireWorkspace(slug), getWaNumberLabels(slug)]);
   if (!(access.canManage || access.peran === "supervisor")) {
     return (
-      <p className="m-7 max-w-xl rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-        Dashboard hanya untuk Owner dan Supervisor.
-      </p>
+      <Notice className="mx-4 max-w-xl p-5 text-[15px] sm:mx-7">Dashboard hanya untuk Owner dan Supervisor.</Notice>
     );
   }
 
@@ -125,8 +128,16 @@ async function DashboardContent({
     .sort()
     .at(-1);
 
-  const tiles = [
-    { label: "Spend iklan", value: s.spend ? compact(s.spend) : "—", sub: `${rows.filter((r) => r.meta_ad_id).length} iklan` },
+  const revenue =
+    revenueMode === "order"
+      ? {
+          value: o.revenue ? compact(o.revenue) : "—",
+          sub: o.revenue ? `${compact(o.revenueBaru)} baru · ${compact(o.revenueUlang)} repeat` : "per tanggal order",
+        }
+      : { value: s.revenue ? compact(s.revenue) : "—", sub: `${compact(s.revenueIklan)} dari iklan` };
+  const medianMenit = responseTotal?.median_menit != null ? Number(responseTotal.median_menit) : null;
+  const slowMedian = medianMenit !== null && medianMenit >= access.workspace.batas_kuning_menit;
+  const tiles: { label: string; value: string; sub: string; extra?: string; attention?: boolean }[] = [
     {
       label: "Chat masuk",
       value: s.chat.toLocaleString("id-ID"),
@@ -136,52 +147,52 @@ async function DashboardContent({
           ? `${uniqueCustomers.data.toLocaleString("id-ID")} pelanggan unik`
           : undefined,
     },
-    ...(revenueMode === "order"
-      ? [
-          {
-            label: "Order",
-            value: o.order.toLocaleString("id-ID"),
-            sub: `${o.orderBaru.toLocaleString("id-ID")} baru · ${o.orderUlang.toLocaleString("id-ID")} repeat`,
-          },
-          {
-            label: "Revenue",
-            value: o.revenue ? compact(o.revenue) : "—",
-            sub: o.revenue ? `${compact(o.revenueBaru)} baru · ${compact(o.revenueUlang)} repeat` : "per tanggal order",
-          },
-        ]
-      : [
-          {
-            label: "Closing",
-            value: s.closing.toLocaleString("id-ID"),
-            sub: s.chat ? `${pct(s.closing, s.chat)} dari chat` : "—",
-          },
-          { label: "Revenue", value: s.revenue ? compact(s.revenue) : "—", sub: `${compact(s.revenueIklan)} dari iklan` },
-        ]),
-    { label: "Biaya per closing", value: s.biayaPerClosing ? compact(s.biayaPerClosing) : "—", sub: "khusus closing dari iklan", highlight: true },
+    { label: "Spend iklan", value: s.spend ? compact(s.spend) : "—", sub: `${rows.filter((r) => r.meta_ad_id).length} iklan` },
+    revenueMode === "order"
+      ? {
+          label: "Order",
+          value: o.order.toLocaleString("id-ID"),
+          sub: `${o.orderBaru.toLocaleString("id-ID")} baru · ${o.orderUlang.toLocaleString("id-ID")} repeat`,
+        }
+      : {
+          label: "Closing",
+          value: s.closing.toLocaleString("id-ID"),
+          sub: s.chat ? `${pct(s.closing, s.chat)} dari chat` : "—",
+        },
     {
       label: "ROAS",
       value: s.roas !== null ? `${s.roas.toLocaleString("id-ID", { maximumFractionDigits: 1 })}x` : "—",
       sub: revenueMode === "order" ? "revenue iklan (kohort lead) ÷ spend" : "revenue iklan ÷ spend",
     },
+    {
+      label: "Median balas",
+      value: medianMenit !== null ? formatDuration(medianMenit) : "—",
+      sub: slowMedian ? `lebih lambat dari ${access.workspace.batas_kuning_menit} mnt` : "sampai balasan pertama CS",
+      attention: slowMedian,
+    },
+    {
+      label: "Dibalas cepat",
+      value: responseTotal?.total ? `${Math.round((Number(responseTotal.cepat) / Number(responseTotal.total)) * 100)}%` : "—",
+      sub: `dalam ${access.workspace.batas_kuning_menit} mnt`,
+    },
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-7">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-1 pb-8 sm:px-7">
+      <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Rentang tanggal" className="relative flex flex-wrap gap-2">
+        {/* Panel tanggal kustom menempel ke nav (relative), bukan ke track yang bisa digeser. */}
+        <nav aria-label="Rentang tanggal" className="relative w-full min-w-0 xl:w-auto">
+          <div className={segmentedTrackClass}>
           {RANGE_ORDER.map((key) => (
-            <Link
+            <SegmentedItem
               key={key}
-              href={linkQuery({ preset: key, dari, sampai })}
-              aria-current={range.preset === key ? "page" : undefined}
-              className={cn(
-                "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold",
-                range.preset === key ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-secondary-foreground",
-              )}
+              active={range.preset === key}
+              render={<Link href={linkQuery({ preset: key, dari, sampai })} />}
+              className="min-w-fit flex-auto"
             >
-              {range.preset === key && <CalendarDays aria-hidden className="size-3.5" />}
               {RANGES[key]}
-            </Link>
+            </SegmentedItem>
           ))}
           <CustomRange
             key={`${dari}-${sampai}`}
@@ -192,6 +203,7 @@ async function DashboardContent({
             today={todayJakarta(now)}
             keep={keep()}
           />
+          </div>
         </nav>
         <FilterForm key={`${nomor}-${cs}`} action={`/w/${slug}/dashboard`} className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           {Object.entries(rangeParams(range)).map(([name, value]) => (
@@ -199,27 +211,27 @@ async function DashboardContent({
           ))}
           {revenueMode === "kohort" && <input type="hidden" name="revenue" value="kohort" />}
           {Object.keys(numbers).length > 1 && (
-            <select name="nomor" aria-label="Filter nomor WhatsApp" defaultValue={nomor} className="h-9 min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm">
+            <NativeSelect name="nomor" aria-label="Filter nomor WhatsApp" defaultValue={nomor} className="min-w-0">
               <option value="">Semua nomor WA</option>
               {Object.entries(numbers).map(([id, label]) => (
                 <option key={id} value={id}>
                   {label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           )}
-          <select name="cs" aria-label="Filter CS" defaultValue={cs} className="h-9 min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm">
+          <NativeSelect name="cs" aria-label="Filter CS" defaultValue={cs} className="min-w-0">
             <option value="">Semua CS</option>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.nama}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           {filtered && (
             <Link
               href={linkQuery(range)}
-              className="inline-flex h-9 items-center justify-center rounded-lg px-3 text-[13px] font-semibold text-primary hover:bg-muted"
+              className={cn(buttonVariants({ variant: "ghost" }), "max-sm:col-span-2")}
             >
               Hapus filter
             </Link>
@@ -227,26 +239,20 @@ async function DashboardContent({
         </FilterForm>
       </div>
 
-      <div className="-mt-2 flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Dasar perhitungan revenue" className="order-last flex rounded-full border bg-card p-0.5 sm:order-none">
-          {(
-            [
-              ["order", "Per tanggal order"],
-              ["kohort", "Per kohort lead"],
-            ] as const
-          ).map(([mode, label]) => (
-            <Link
-              key={mode}
-              href={linkQuery(range, mode)}
-              aria-current={revenueMode === mode ? "page" : undefined}
-              className={cn(
-                "inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold",
-                revenueMode === mode ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-muted",
-              )}
-            >
-              {label}
-            </Link>
-          ))}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <nav aria-label="Dasar perhitungan revenue" className="order-last w-full sm:w-auto">
+          <SegmentedControl>
+            {(
+              [
+                ["order", "Per tanggal order"],
+                ["kohort", "Per kohort lead"],
+              ] as const
+            ).map(([mode, label]) => (
+              <SegmentedItem key={mode} active={revenueMode === mode} render={<Link href={linkQuery(range, mode)} />}>
+                {label}
+              </SegmentedItem>
+            ))}
+          </SegmentedControl>
         </nav>
         <p className="text-[13px] text-muted-foreground">
           <span data-testid="rentang-aktif" className="font-semibold text-foreground">
@@ -258,56 +264,68 @@ async function DashboardContent({
             : "spend iklan belum tersambung"}
         </p>
       </div>
+      </div>
 
       {range.notice && (
-        <p role="status" className="rounded-xl border border-[#fedf89] bg-[#fffaeb] px-4 py-3 text-[13px] text-[#7a2e0e]">
+        <Notice role="status" tone="attention">
           {range.notice}
-        </p>
+        </Notice>
       )}
 
       {firstSpendDate && dari < firstSpendDate && (
-        <p className="-mt-2 text-xs text-muted-foreground">
+        <p className="-mt-2 px-4 text-[13px] text-muted-foreground">
           Data spend iklan baru tersedia sejak {formatRangeLabel(firstSpendDate, firstSpendDate)}, jadi spend, biaya per closing, dan
           ROAS untuk awal periode ini mungkin belum lengkap.
         </p>
       )}
 
       {filtered && (
-        <p className="rounded-xl border border-dashed bg-card px-4 py-3 text-[13px] text-secondary-foreground">
+        <Notice>
           Filter {[nomor && `nomor ${numbers[nomor]}`, cs && `CS ${members.find((m) => m.id === cs)?.nama}`].filter(Boolean).join(" dan ")}{" "}
           berlaku untuk chat, closing, revenue, funnel, alasan Lost, dan kecepatan respon. Spend iklan tidak bisa dipecah per
           nomor atau CS, jadi biaya per closing dan ROAS memakai spend penuh tiap iklan.
-        </p>
+        </Notice>
       )}
 
       {!accounts.data?.length && (
-        <p className="rounded-xl border border-dashed bg-card px-4 py-3 text-[13px] text-secondary-foreground">
+        <Notice>
           Data spend iklan belum ada. Hubungkan ad account Meta di halaman Admin supaya biaya per chat, biaya per closing, dan
           ROAS terhitung. Chat, closing, dan revenue tetap dihitung dari WhatsApp.
-        </p>
+        </Notice>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] sm:gap-3">
-        {tiles.map((t) => (
-          <div
-            key={t.label}
-            className={cn("flex min-w-0 flex-col gap-1 rounded-2xl px-3 py-3 sm:px-4 sm:py-3.5", t.highlight ? "bg-primary text-primary-foreground [--sidebar-foreground:#d1d1d6]" : "border bg-card")}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="col-span-2 flex min-w-0 flex-col gap-1 rounded-2xl bg-primary p-5 text-primary-foreground">
+          <span className="text-[13px] text-[#aeaeb2]">Revenue</span>
+          <span className="truncate text-[32px] leading-10 font-extrabold tracking-[-0.03em] tabular-nums sm:text-[40px] sm:leading-[48px]">
+            {revenue.value}
+          </span>
+          <span className="text-[13px] text-[#aeaeb2]">{revenue.sub}</span>
+          <span
+            title="Khusus closing dari iklan"
+            className="mt-2 inline-flex w-fit max-w-full items-baseline gap-1.5 rounded-full bg-attention px-3 py-1 text-xs font-bold text-attention-foreground"
           >
-            <span className={cn("text-xs font-semibold", t.highlight ? "text-[#9de5d9]" : "text-muted-foreground")}>{t.label}</span>
-            <span className="text-xl font-bold tracking-tight sm:text-2xl">{t.value}</span>
-            {"extra" in t && t.extra && (
-              <span data-testid="unique-customers" className="text-xs font-semibold text-secondary-foreground">
+            <span>Biaya per closing</span>
+            <span className="tabular-nums">{s.biayaPerClosing ? compact(s.biayaPerClosing) : "—"}</span>
+          </span>
+        </div>
+        {tiles.map((t) => (
+          <div key={t.label} className="flex min-w-0 flex-col gap-1 rounded-2xl bg-card px-4 py-4 sm:px-[18px]">
+            <span className="text-[13px] text-muted-foreground">{t.label}</span>
+            <span className="truncate text-[22px] leading-8 font-bold tracking-[-0.02em] tabular-nums sm:text-[26px]">{t.value}</span>
+            {t.extra && (
+              <span data-testid="unique-customers" className="text-xs font-medium text-label-secondary">
                 {t.extra}
               </span>
             )}
-            <span className={cn("text-xs", t.highlight ? "text-sidebar-foreground" : "text-muted-foreground")}>{t.sub}</span>
+            <span className={cn("text-xs", t.attention ? "font-semibold text-attention-text" : "text-muted-foreground")}>{t.sub}</span>
           </div>
         ))}
       </div>
 
       {insight && (
-        <div className="flex items-start gap-3 rounded-xl border border-[#fedf89] bg-[#fffaeb] px-4 py-3.5 text-sm text-[#7a2e0e]">
-          <Lightbulb aria-hidden className="mt-0.5 size-5 shrink-0" />
+        <Notice tone="attention" className="flex items-start gap-3 text-sm leading-5">
+          <Lightbulb aria-hidden className="mt-px size-[18px] shrink-0 text-attention-text" />
           <span>
             <strong>{insight.ad.nama_iklan ?? `Iklan ${insight.ad.meta_ad_id}`}</strong> punya biaya per chat paling murah (
             {formatRupiah(insight.ad.biayaPerChat!)})
@@ -316,120 +334,122 @@ async function DashboardContent({
               : `, tetapi biaya per closing-nya ${formatRupiah(insight.ad.biayaPerClosing!)}, termahal di antara semua iklan.`}{" "}
             Chat murah belum tentu jadi penjualan.
           </span>
-        </div>
+        </Notice>
       )}
 
       <AdsTable rows={rows} />
 
-      <NumberComparisonTable ws={ws} dari={dari} sampai={sampai} numbers={await getWaNumbers(slug)} memberName={memberName} />
+      <NumberComparisonTable limitMenit={access.workspace.batas_kuning_menit} ws={ws} dari={dari} sampai={sampai} numbers={await getWaNumbers(slug)} memberName={memberName} />
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <section aria-labelledby="h-funnel" className="flex flex-col gap-3.5 rounded-2xl border bg-card p-5">
-          <div>
-            <h2 id="h-funnel" className="text-base font-bold">
-              Funnel pipeline
-            </h2>
-            <p className="text-[13px] text-muted-foreground">Persentase lanjut dari stage sebelumnya</p>
-          </div>
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+        <SectionCard
+          id="h-funnel"
+          title="Funnel pipeline"
+          description="Persentase lanjut dari stage sebelumnya"
+          cardClassName="gap-3.5 px-[18px] py-4"
+        >
           {funnelRows.map((f, i) => {
             const first = Number(funnelRows[0]?.jumlah) || 0;
             const prev = i === 0 ? null : Number(funnelRows[i - 1]?.jumlah);
             const pct = prev ? Math.round((Number(f.jumlah) / prev) * 100) : null;
             return (
               <div key={f.nama} className="flex flex-col gap-1.5">
-                <div className="flex justify-between text-[13px]">
-                  <span className="font-semibold">{f.nama}</span>
-                  <span className="text-muted-foreground">
-                    {Number(f.jumlah).toLocaleString("id-ID")} kontak
-                    {i > 0 && <span className="ml-1 font-semibold text-foreground">· {pct === null ? "—" : `${pct}%`}</span>}
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0 truncate font-medium">{f.nama}</span>
+                  <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                    <span className="font-bold text-foreground">{Number(f.jumlah).toLocaleString("id-ID")}</span>
+                    {i > 0 && ` · ${pct === null ? "—" : `${pct}%`}`}
                   </span>
                 </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={cn("h-full rounded-full", f.tipe === "closing" ? "bg-[#12b76a]" : "bg-primary")}
-                    style={{ width: `${first ? Math.round((Number(f.jumlah) / first) * 100) : 0}%` }}
-                  />
-                </div>
+                <Bar
+                  value={first ? Math.round((Number(f.jumlah) / first) * 100) : 0}
+                  className={f.tipe === "closing" ? "bg-attention" : "bg-primary"}
+                />
               </div>
             );
           })}
-        </section>
+        </SectionCard>
 
-        <section aria-labelledby="h-lost" className="flex flex-col gap-3.5 rounded-2xl border bg-card p-5">
-          <div>
-            <h2 id="h-lost" className="text-base font-bold">
-              Alasan Lost
-            </h2>
-            <p className="text-[13px] text-muted-foreground">{lostTotal} kontak Lost di periode ini</p>
-          </div>
+        <SectionCard
+          id="h-lost"
+          title="Alasan Lost"
+          description={`${lostTotal} kontak Lost di periode ini`}
+          cardClassName="gap-3.5 px-[18px] py-4"
+        >
           {lostRows.map((l) => {
             const pct = lostTotal ? Math.round((Number(l.jumlah) / lostTotal) * 100) : 0;
             return (
-              <div key={l.alasan} className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_44px] items-center gap-2.5 text-[13px]">
-                <span>{ALASAN_LABEL[l.alasan]}</span>
-                <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-[#e04f16]" style={{ width: `${pct}%` }} />
+              <div key={l.alasan} className="flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0 truncate font-medium">{ALASAN_LABEL[l.alasan]}</span>
+                  <span className="shrink-0 text-[13px] font-bold tabular-nums">{pct}%</span>
                 </div>
-                <span className="text-right font-semibold">{pct}%</span>
+                <Bar value={pct} className="bg-primary" />
               </div>
             );
           })}
-          {!lostRows.length && <p className="text-[13px] text-muted-foreground">Belum ada kontak Lost.</p>}
-        </section>
+          {!lostRows.length && <p className="m-auto py-4 text-[13px] text-muted-foreground">Belum ada kontak Lost.</p>}
+        </SectionCard>
 
-        <section aria-labelledby="h-respon" className="flex flex-col gap-3.5 rounded-2xl border bg-card p-5">
-          <div>
-            <h2 id="h-respon" className="text-base font-bold">
-              Kecepatan respon
-            </h2>
-            <p className="text-[13px] text-muted-foreground">Dari pesan customer sampai balasan pertama CS</p>
-          </div>
-          <div className="grid grid-cols-3 gap-2.5">
+        <SectionCard
+          id="h-respon"
+          title="Kecepatan respon"
+          description="Dari pesan customer sampai balasan pertama CS"
+          className="lg:col-span-2 xl:col-span-1"
+        >
+          <dl className="grid grid-cols-3 px-[18px] py-4">
             {[
               { label: "Median", value: responseTotal?.median_menit },
               { label: "P90", value: responseTotal?.p90_menit },
             ].map((m) => (
-              <div key={m.label} className="flex flex-col gap-0.5 rounded-xl bg-muted/60 px-3 py-2.5">
-                <span className="text-xs text-muted-foreground">{m.label}</span>
-                <span className="text-xl font-bold">{m.value != null ? formatDuration(Number(m.value)) : "—"}</span>
+              <div key={m.label} className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">{m.label}</dt>
+                <dd className="text-xl font-bold tabular-nums">{m.value != null ? formatDuration(Number(m.value)) : "—"}</dd>
               </div>
             ))}
-            <div className="flex flex-col gap-0.5 rounded-xl bg-muted/60 px-3 py-2.5">
-              <span className="text-xs text-muted-foreground">&lt; {access.workspace.batas_kuning_menit} mnt</span>
-              <span className="text-xl font-bold">
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-xs text-muted-foreground">&lt; {access.workspace.batas_kuning_menit} mnt</dt>
+              <dd className="text-xl font-bold tabular-nums">
                 {responseTotal?.total ? `${Math.round((Number(responseTotal.cepat) / Number(responseTotal.total)) * 100)}%` : "—"}
-              </span>
+              </dd>
             </div>
-          </div>
-          <table className="w-full text-[13px]">
-            <thead>
-              <tr className="text-right text-muted-foreground">
-                <th scope="col" className="py-1.5 text-left font-semibold">
-                  CS (kontak di-assign)
-                </th>
-                <th scope="col" className="font-semibold">
-                  Chat
-                </th>
-                <th scope="col" className="font-semibold">
-                  Median
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {responseByCs.map((r) => (
-                <tr key={r.assigned_to ?? "none"} className="border-t text-right">
-                  <th scope="row" className="py-2 text-left font-semibold">
-                    {r.assigned_to ? (memberName[r.assigned_to] ?? "Pengguna") : "Belum di-assign"}
-                  </th>
-                  <td>{r.total}</td>
-                  <td>{r.median_menit != null ? formatDuration(Number(r.median_menit)) : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!responseByCs.length && <p className="text-[13px] text-muted-foreground">Belum ada chat di periode ini.</p>}
-        </section>
+          </dl>
+          {responseByCs.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>CS (kontak di-assign)</TableHead>
+                  <TableHead className="text-right">Chat</TableHead>
+                  <TableHead className="text-right">Median</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {responseByCs.map((r) => (
+                  <TableRow key={r.assigned_to ?? "none"}>
+                    <TableCell className="font-semibold">
+                      {r.assigned_to ? (memberName[r.assigned_to] ?? "Pengguna") : "Belum di-assign"}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{r.total}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      <SlowDuration minutes={r.median_menit != null ? Number(r.median_menit) : null} limit={access.workspace.batas_kuning_menit} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="px-[18px] pb-5 text-[13px] text-muted-foreground">Belum ada chat di periode ini.</p>
+          )}
+        </SectionCard>
       </div>
+    </div>
+  );
+}
+
+function Bar({ value, className }: { value: number; className?: string }) {
+  return (
+    <div aria-hidden className="h-2 overflow-hidden rounded-full bg-muted">
+      <div className={cn("h-full rounded-full", className)} style={{ width: `${value}%` }} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import { TriangleAlert } from "lucide-react";
 import type { FormState } from "@/app/actions/auth";
 import { FormMessage } from "@/components/form-message";
 import { NativeSelect } from "@/components/native-select";
@@ -43,7 +44,7 @@ export function NumbersTable({
     );
   }
   return (
-    <ul className="divide-y">
+    <ul className="flex flex-col pl-4">
       {numbers.map((n) => (
         <NumberRow key={n.id} slug={slug} n={n} members={members} />
       ))}
@@ -57,19 +58,24 @@ function NumberRow({ slug, n, members }: { slug: string; n: NumberRowView; membe
   const [retrying, startRetry] = useTransition();
 
   return (
-    <li className="flex flex-col gap-3 px-5 py-4">
+    <li className="flex flex-col gap-3 py-4 pr-4 not-last:hairline-b">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">{n.nomorTampil ?? n.label}</span>
-        <Badge variant={n.sumber === "resmi" ? "default" : "secondary"}>{SUMBER_LABEL[n.sumber] ?? n.sumber}</Badge>
-        <span className={cn("text-sm font-semibold", n.status === "aktif" ? "text-primary" : "text-destructive")}>
-          {n.status === "aktif" ? "Aktif" : "Terputus"}
-        </span>
-        <span className="text-xs text-muted-foreground">· Pesan terakhir {n.pesanTerakhir ?? "belum ada"}</span>
+        <span className="text-[15px] font-semibold">{n.nomorTampil ?? n.label}</span>
+        <Badge variant={n.status === "aktif" ? "ok" : "attention"}>{n.status === "aktif" ? "Aktif" : "Terputus"}</Badge>
+        <Badge variant="neutral">{SUMBER_LABEL[n.sumber] ?? n.sumber}</Badge>
+        <span className="text-[13px] text-muted-foreground">Pesan terakhir {n.pesanTerakhir ?? "belum ada"}</span>
       </div>
 
       {n.warnings.map((w) => (
-        <p key={w.text} className={cn("text-xs", w.level === "merah" ? "text-destructive" : "text-amber-700")}>
-          ⚠ {w.text}
+        <p
+          key={w.text}
+          className={cn(
+            "flex items-start gap-1.5 text-[13px] leading-[18px]",
+            w.level === "merah" ? "font-bold text-attention-text" : "text-label-secondary",
+          )}
+        >
+          <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {w.text}
         </p>
       ))}
 
@@ -77,10 +83,10 @@ function NumberRow({ slug, n, members }: { slug: string; n: NumberRowView; membe
         <div className="flex flex-wrap items-center gap-3">
           <p
             className={cn(
-              "text-xs",
-              n.sync.level === "ok" && "text-primary",
+              "text-[13px]",
+              n.sync.level === "ok" && "text-ok",
               n.sync.level === "proses" && "text-muted-foreground",
-              n.sync.level === "gagal" && "text-destructive",
+              n.sync.level === "gagal" && "font-semibold text-attention-text",
             )}
           >
             Sinkronisasi: {n.sync.text}
@@ -89,7 +95,7 @@ function NumberRow({ slug, n, members }: { slug: string; n: NumberRowView; membe
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={retrying}
               onClick={() => startRetry(async () => setSyncState(await retryNumberSync(slug, n.id)))}
             >
@@ -103,11 +109,11 @@ function NumberRow({ slug, n, members }: { slug: string; n: NumberRowView; membe
       <form action={action} className="grid gap-3 sm:grid-cols-[1.2fr_1fr_auto] sm:items-end">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Label
-          <Input name="label" defaultValue={n.label} required maxLength={60} className="h-9" />
+          <Input name="label" defaultValue={n.label} required maxLength={60} className="bg-muted" />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           CS pemilik
-          <NativeSelect name="csPemilik" defaultValue={n.csPemilik ?? ""}>
+          <NativeSelect name="csPemilik" defaultValue={n.csPemilik ?? ""} className="w-full bg-muted">
             <option value="">Tidak ada</option>
             {members.map((m) => (
               <option key={m.userId} value={m.userId}>
@@ -116,7 +122,7 @@ function NumberRow({ slug, n, members }: { slug: string; n: NumberRowView; membe
             ))}
           </NativeSelect>
         </label>
-        <Button type="submit" variant="outline" disabled={saving} className="h-9">
+        <Button type="submit" variant="secondary" disabled={saving}>
           {saving ? "Menyimpan…" : "Simpan"}
         </Button>
       </form>

@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ALERT_LABEL, CRON_STALE_HOURS, cronIsStale, type AlertJenis } from "@/lib/alerts";
 import { notifierConfigured } from "@/lib/alerts-notifier";
@@ -47,7 +48,7 @@ export async function OpsAlerts() {
 
   if (!open.length && !cronStale) {
     return (
-      <p className="text-xs text-muted-foreground">
+      <p className="px-4 text-[13px] text-muted-foreground">
         Tidak ada alert operasional.{" "}
         {emailOn ? "Alert baru dikirim lewat email." : "Email alert belum dikonfigurasi (RESEND_API_KEY, ALERT_EMAIL_TO)."}
       </p>
@@ -55,19 +56,20 @@ export async function OpsAlerts() {
   }
 
   return (
-    <section aria-labelledby="h-alert" role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5">
-      <div className="border-b border-destructive/20 px-5 py-3">
-        <h2 id="h-alert" className="text-base font-bold text-destructive">
+    <section aria-labelledby="h-alert" role="alert" className="flex flex-col overflow-hidden rounded-2xl bg-card">
+      <div className="bg-attention px-4 py-3 text-attention-foreground">
+        <h2 id="h-alert" className="flex items-center gap-2 text-[15px] font-bold">
+          <TriangleAlert aria-hidden className="size-4 shrink-0" />
           Alert operasional ({open.length + (cronStale ? 1 : 0)})
         </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
+        <p className="mt-0.5 text-[13px] leading-[18px]">
           Alert tertutup otomatis saat kondisinya pulih.{" "}
           {emailOn ? "Notifikasi email aktif." : "Email belum dikonfigurasi: alert hanya tampil di sini dan log server."}
         </p>
       </div>
-      <ul className="divide-y divide-destructive/10">
+      <ul className="flex flex-col pl-4">
         {cronStale && (
-          <li className="px-5 py-3 text-sm">
+          <li className="py-3 pr-4 text-sm not-last:hairline-b">
             <p className="font-semibold">Cron harian tidak berjalan</p>
             <p className="text-muted-foreground">
               Run sukses terakhir: {lastCron?.selesai ? fmt(lastCron.selesai) : "belum ada"} (batas {CRON_STALE_HOURS} jam).
@@ -76,12 +78,12 @@ export async function OpsAlerts() {
           </li>
         )}
         {open.map((a) => (
-          <li key={a.id} className="flex flex-col gap-2 px-5 py-3 text-sm sm:flex-row sm:items-start sm:justify-between">
+          <li key={a.id} className="flex flex-col gap-2 py-3 pr-4 text-sm not-last:hairline-b sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <p className="font-semibold">
                 {a.judul} <span className="font-normal text-muted-foreground">· {ALERT_LABEL[a.jenis] ?? a.jenis}</span>
               </p>
-              {a.detail && <p className="text-xs break-words whitespace-pre-line text-destructive">{a.detail}</p>}
+              {a.detail && <p className="text-xs break-words whitespace-pre-line text-attention-text">{a.detail}</p>}
               <p className="text-xs text-muted-foreground">
                 Sejak {fmt(a.pertama_pada)}
                 {a.jumlah > 1 && ` · terjadi ${a.jumlah.toLocaleString("id-ID")}x, terakhir ${fmt(a.terakhir_pada)}`}
@@ -89,7 +91,7 @@ export async function OpsAlerts() {
               </p>
             </div>
             <form action={dismissOpsAlert.bind(null, a.id)}>
-              <Button type="submit" size="sm" variant="outline">
+              <Button type="submit" size="sm" variant="secondary">
                 Tandai selesai
               </Button>
             </form>

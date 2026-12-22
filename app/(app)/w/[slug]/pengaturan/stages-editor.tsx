@@ -3,6 +3,9 @@
 import { useEffect, useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Lock, Plus, Trash2 } from "lucide-react";
 import { addStage, countStageContacts, deleteStage, renameStage, reorderStages } from "@/app/actions/contacts";
+import { NativeSelect } from "@/components/native-select";
+import { Notice, SectionCard } from "@/components/section-card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -98,7 +101,7 @@ export function StagesEditor({ slug, stages }: { slug: string; stages: Stage[] }
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
         }}
-        className="h-9 max-w-xs"
+        className="min-w-0 flex-1 bg-muted sm:max-w-xs"
       />
     </>
   );
@@ -106,12 +109,12 @@ export function StagesEditor({ slug, stages }: { slug: string; stages: Stage[] }
   const normalRow = (stage: Stage, index: number) => {
     const deletable = canDeleteStage(stage, stages);
     return (
-      <li key={stage.id} className="flex flex-wrap items-center gap-2" data-testid="stage-normal">
-        <span className="w-6 text-right text-xs text-muted-foreground">{index + 1}</span>
+      <li key={stage.id} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 py-2 pr-4 not-last:hairline-b" data-testid="stage-normal">
+        <span className="w-5 text-[13px] text-muted-foreground tabular-nums">{index + 1}</span>
         {nameInput(stage)}
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label={`Naikkan ${stage.nama}`}
           disabled={pending || index === 0}
@@ -121,7 +124,7 @@ export function StagesEditor({ slug, stages }: { slug: string; stages: Stage[] }
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label={`Turunkan ${stage.nama}`}
           disabled={pending || index === order.length - 1}
@@ -131,37 +134,35 @@ export function StagesEditor({ slug, stages }: { slug: string; stages: Stage[] }
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label={`Hapus ${stage.nama}`}
           title={deletable.ok ? undefined : deletable.error}
           disabled={pending || !deletable.ok}
           onClick={() => setDeleting(stage)}
-          className="text-destructive hover:text-destructive"
+          className="text-destructive hover:bg-destructive-soft hover:text-destructive"
         >
           <Trash2 aria-hidden />
         </Button>
         {index === 0 && (
-          <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
+          <Badge variant="neutral" className="max-sm:ml-6">
             Stage masuk: chat baru masuk ke sini
-          </span>
+          </Badge>
         )}
       </li>
     );
   };
 
   const terminalRow = (stage: Stage) => (
-    <li key={stage.id} className="flex flex-col gap-1" data-testid={`stage-${stage.tipe}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="flex w-6 justify-end text-muted-foreground">
+    <li key={stage.id} className="flex flex-col gap-1 py-2.5 pr-4 not-last:hairline-b" data-testid={`stage-${stage.tipe}`}>
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span className="flex w-5 text-muted-foreground">
           <Lock aria-hidden className="size-3.5" />
         </span>
         {nameInput(stage)}
-        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-          {stage.tipe === "closing" ? "Tahap akhir: berhasil" : "Tahap akhir: batal"}
-        </span>
+        <Badge variant="neutral">{stage.tipe === "closing" ? "Tahap akhir: berhasil" : "Tahap akhir: batal"}</Badge>
       </div>
-      <p className="ml-8 text-xs text-muted-foreground">
+      <p className="ml-[26px] text-[13px] leading-[18px] text-muted-foreground">
         {stage.tipe === "closing"
           ? "Tujuan tombol Tandai Closing. Kontak di sini dihitung sebagai penjualan di dashboard."
           : "Tujuan tombol Tandai Lost. Kontak di sini dihitung sebagai batal di dashboard."}
@@ -170,21 +171,17 @@ export function StagesEditor({ slug, stages }: { slug: string; stages: Stage[] }
   );
 
   return (
-    <section aria-labelledby="h-stage" className="rounded-xl border bg-card p-5">
-      <h2 id="h-stage" className="text-base font-bold">
-        Stage pipeline
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Tambah, hapus, ganti nama, atau urutkan stage sebelum Closing (maksimal {MAX_NORMAL_STAGES}). Closing dan Lost
-        selalu di akhir supaya dashboard tetap bisa menghitung.
-      </p>
-
-      <ol className="mt-4 flex flex-col gap-2" aria-label="Stage sebelum Closing">
+    <SectionCard
+      id="h-stage"
+      title="Stage pipeline"
+      description={`Tambah, hapus, ganti nama, atau urutkan stage sebelum Closing (maksimal ${MAX_NORMAL_STAGES}). Closing dan Lost selalu di akhir supaya dashboard tetap bisa menghitung.`}
+    >
+      <ol className="flex flex-col pl-4" aria-label="Stage sebelum Closing">
         {order.map((id, i) => byId[id] && normalRow(byId[id]!, i))}
       </ol>
 
       <form
-        className="mt-3 flex flex-wrap items-center gap-2 pl-8"
+        className="flex flex-wrap items-center gap-2 py-3 pr-4 pl-[42px] hairline-t"
         onSubmit={(e) => {
           e.preventDefault();
           add();
@@ -200,9 +197,9 @@ export function StagesEditor({ slug, stages }: { slug: string; stages: Stage[] }
           placeholder={room.ok ? "Nama stage baru, mis. Test Drive" : "Batas stage tercapai"}
           disabled={!room.ok}
           onChange={(e) => setNewName(e.target.value)}
-          className="h-9 max-w-xs"
+          className="min-w-44 flex-1 bg-muted sm:max-w-xs"
         />
-        <Button type="submit" variant="outline" disabled={pending || !room.ok || newName.trim() === ""}>
+        <Button type="submit" variant="secondary" disabled={pending || !room.ok || newName.trim() === ""}>
           <Plus aria-hidden />
           Tambah stage
         </Button>
@@ -211,17 +208,26 @@ export function StagesEditor({ slug, stages }: { slug: string; stages: Stage[] }
         </span>
       </form>
 
-      <div className="mt-4 border-t pt-3">
-        <h3 className="text-sm font-semibold">Tahap akhir</h3>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Bisa diganti nama, tetapi tidak bisa dihapus atau dipindah. Jangan ganti Closing menjadi langkah lain (mis.
-          &quot;Test Drive&quot;); tambahkan langkah itu sebagai stage baru di atas.
-        </p>
-        <ul className="mt-2 flex flex-col gap-3">{terminal.map(terminalRow)}</ul>
+      <div className="hairline-t">
+        <div className="bg-muted/60 px-4 py-3">
+          <h3 className="text-sm font-semibold">Tahap akhir</h3>
+          <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">
+            Bisa diganti nama, tetapi tidak bisa dihapus atau dipindah. Jangan ganti Closing menjadi langkah lain (mis.
+            &quot;Test Drive&quot;); tambahkan langkah itu sebagai stage baru di atas.
+          </p>
+        </div>
+        <ul className="flex flex-col pl-4">{terminal.map(terminalRow)}</ul>
       </div>
 
       {message && (
-        <p role="status" className={message.tone === "error" ? "mt-3 text-sm font-medium text-destructive" : "mt-3 text-sm font-medium text-primary"}>
+        <p
+          role="status"
+          className={
+            message.tone === "error"
+              ? "px-4 py-3 text-sm font-medium text-destructive hairline-t"
+              : "px-4 py-3 text-sm font-medium text-foreground hairline-t"
+          }
+        >
           {message.text}
         </p>
       )}
@@ -236,7 +242,7 @@ export function StagesEditor({ slug, stages }: { slug: string; stages: Stage[] }
         }}
         onDone={(text) => setMessage({ tone: "ok", text })}
       />
-    </section>
+    </SectionCard>
   );
 }
 
@@ -297,7 +303,7 @@ function DeleteStageDialog({
     <Dialog open={stage !== null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-lg font-bold">Hapus stage {stage?.nama}</DialogTitle>
+          <DialogTitle>Hapus stage {stage?.nama}</DialogTitle>
           <DialogDescription>Stage yang dihapus tidak bisa dikembalikan.</DialogDescription>
         </DialogHeader>
 
@@ -318,14 +324,14 @@ function DeleteStageDialog({
                 kontak dipindah lalu stage dihapus sekaligus.
               </p>
               <Label htmlFor="stage-tujuan">Pindahkan kontak ke</Label>
-              <select
+              <NativeSelect
                 id="stage-tujuan"
                 value={target}
                 onChange={(e) => {
                   setTarget(e.target.value);
                   setError(undefined);
                 }}
-                className="h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="h-11 w-full bg-card"
               >
                 <option value="">Pilih stage…</option>
                 {targets.map((s) => (
@@ -333,16 +339,16 @@ function DeleteStageDialog({
                     {s.nama}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           ) : (
             <p className="text-sm">Tidak ada kontak di stage ini.</p>
           )}
 
           {nextEntry && (
-            <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <Notice role="note" tone="attention">
               Ini stage masuk. Setelah dihapus, chat baru akan masuk ke <strong>{nextEntry.nama}</strong>.
-            </p>
+            </Notice>
           )}
 
           {error && (
@@ -353,14 +359,14 @@ function DeleteStageDialog({
         </form>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
             Batal
           </Button>
           <Button
             type="submit"
             form="delete-stage-form"
+            variant="destructive"
             disabled={pending || !ready}
-            className="bg-destructive text-white hover:bg-destructive/90"
           >
             {pending ? "Menghapus…" : "Hapus stage"}
           </Button>

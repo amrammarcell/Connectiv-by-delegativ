@@ -89,7 +89,7 @@ const thresholdSchema = z
     kuning: z.coerce.number().int().min(1, "Minimal 1 menit.").max(1440),
     merah: z.coerce.number().int().min(2).max(2880),
   })
-  .refine((v) => v.merah > v.kuning, { error: "Batas merah harus lebih besar dari batas kuning." });
+  .refine((v) => v.merah > v.kuning, { error: "Batas terlambat harus lebih besar dari batas menunggu." });
 
 export async function updateThresholds(slug: string, _prev: { error?: string; success?: string }, formData: FormData) {
   const access = await requireWorkspace(slug);

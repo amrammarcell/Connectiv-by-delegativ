@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Smartphone } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { Notice } from "@/components/section-card";
 import { SettingsSkeleton } from "@/components/states";
+import { GroupedList, ListRow } from "@/components/ui/grouped-list";
 import { requireWorkspace } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MembersManager, type Member } from "./members-manager";
@@ -29,9 +32,7 @@ async function MembersSection({ params }: { params: Promise<{ slug: string }> })
 
   if (!access.canManage) {
     return (
-      <p className="m-7 max-w-xl rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-        Hanya Owner workspace yang bisa mengelola user dan peran.
-      </p>
+      <Notice className="mx-4 max-w-xl p-5 text-[15px] sm:mx-7">Hanya Owner workspace yang bisa mengelola user dan peran.</Notice>
     );
   }
 
@@ -51,25 +52,22 @@ async function MembersSection({ params }: { params: Promise<{ slug: string }> })
   }));
 
   return (
-    <div className="flex flex-col">
-      <div className="mx-7 mt-7 flex max-w-4xl flex-col gap-6">
-        <Link
-          href={`/w/${slug}/pengaturan/nomor-whatsapp`}
-          className="flex items-center justify-between rounded-xl border bg-card p-5 hover:bg-muted/40"
-        >
-          <span className="flex flex-col gap-1">
-            <span className="text-base font-bold">Nomor WhatsApp</span>
-            <span className="text-sm text-muted-foreground">Label nomor, CS pemilik, status, dan tambah nomor</span>
-          </span>
-          <span aria-hidden className="text-primary">→</span>
-        </Link>
+    <div className="flex max-w-4xl flex-col gap-7 px-4 pt-1 pb-8 sm:px-7">
+        <GroupedList className="rounded-2xl">
+          <ListRow
+            render={<Link href={`/w/${slug}/pengaturan/nomor-whatsapp`} />}
+            icon={<Smartphone aria-hidden />}
+            label={<span className="font-semibold">Nomor WhatsApp</span>}
+            description="Label nomor, CS pemilik, status, dan tambah nomor"
+            chevron
+          />
+        </GroupedList>
         <ThresholdsForm
           slug={slug}
           kuning={access.workspace.batas_kuning_menit}
           merah={access.workspace.batas_merah_menit}
         />
         <StagesEditor slug={slug} stages={stages} />
-      </div>
       <MembersManager slug={slug} members={members} currentUserId={access.user.id} />
     </div>
   );

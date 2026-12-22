@@ -50,7 +50,7 @@ function statusNote(status: InboxMessage["media_status"]): string {
 function Placeholder({ message, note }: { message: MediaMessage; note: string }) {
   const Icon = MEDIA_ICON[message.tipe] ?? Paperclip;
   return (
-    <span className="flex items-center gap-2 rounded-lg bg-black/5 px-3 py-2 text-[13px] text-secondary-foreground">
+    <span className="flex items-center gap-2 max-w-full rounded-2xl bg-fill px-3.5 py-2.5 text-[13px] text-foreground">
       <Icon aria-hidden className="size-[18px] shrink-0" />
       <span className="min-w-0 break-words">
         {message.nama_file ?? MEDIA_LABEL[message.tipe] ?? "Media"}
@@ -84,7 +84,7 @@ export function MessageMedia({ message }: { message: MediaMessage }) {
               <button
                 type="button"
                 aria-label="Perbesar gambar"
-                className="block overflow-hidden rounded-lg bg-black/5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="block min-h-20 min-w-20 overflow-hidden rounded-2xl bg-fill outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               />
             }
           >
@@ -103,7 +103,7 @@ export function MessageMedia({ message }: { message: MediaMessage }) {
             <img src={src} alt="Gambar dari chat" className="max-h-[85vh] w-full object-contain" />
             <a
               href={`${src}?download=1`}
-              className="inline-flex items-center gap-1.5 justify-self-start rounded-md px-2 py-1 text-[13px] text-white/90 hover:bg-white/10"
+              className="inline-flex items-center gap-1.5 min-h-9 justify-self-start rounded-full px-3 text-[13px] text-white/90 hover:bg-white/10"
             >
               <Download aria-hidden className="size-4" />
               Unduh
@@ -130,7 +130,7 @@ export function MessageMedia({ message }: { message: MediaMessage }) {
           playsInline
           src={src}
           onError={onError}
-          className="max-h-80 w-auto max-w-full rounded-lg bg-black"
+          className="max-h-80 w-auto max-w-full rounded-2xl bg-black"
         />
       );
     default: {
@@ -139,9 +139,9 @@ export function MessageMedia({ message }: { message: MediaMessage }) {
       return (
         <a
           href={`${src}?download=1`}
-          className="flex items-center gap-3 rounded-lg bg-black/5 px-3 py-2.5 text-[13px] text-secondary-foreground hover:bg-black/10"
+          className="flex items-center max-w-full gap-3 rounded-2xl bg-fill px-3.5 py-3 text-[13px] text-foreground transition-ios hover:bg-[#d8d8de]"
         >
-          <FileText aria-hidden className="size-6 shrink-0 text-primary" />
+          <FileText aria-hidden className="size-6 shrink-0" />
           <span className="flex min-w-0 flex-col">
             <span className="font-semibold break-words">{message.nama_file ?? MEDIA_LABEL[message.tipe] ?? "File"}</span>
             <span className="text-xs text-muted-foreground">{[ext, size].filter(Boolean).join(" · ") || "Unduh"}</span>

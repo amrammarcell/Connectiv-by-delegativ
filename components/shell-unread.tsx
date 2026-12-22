@@ -3,19 +3,51 @@
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { subscribeWithAuth } from "@/lib/supabase/realtime";
 
 // Jumlah chat belum dibaca untuk pil oranye di menu Inbox (sidebar + menu bawah).
-// Diambil lewat sesi user (RLS berlaku), disegarkan saat pindah halaman
-// (paling sering tiap 15 detik) dan saat tab kembali terlihat.
+// Diambil lewat sesi user (RLS berlaku). Di luar Inbox: disegarkan oleh Realtime
+// tabel contacts, saat pindah halaman (paling sering tiap 15 detik), dan saat
+// tab kembali terlihat. Di Inbox: daftar chat mengirim angkanya sendiri lewat
+// useSetUnreadCount, jadi tidak ada query ganda.
 const UnreadContext = createContext<number | null>(null);
+const SetUnreadContext = createContext<(count: number) => void>(() => {});
 
 const MIN_INTERVAL_MS = 15_000;
+const LIVE_DEBOUNCE_MS = 1500;
 
 export function UnreadProvider({ workspaceId, children }: { workspaceId: string; children: React.ReactNode }) {
   const [count, setCount] = useState<number | null>(null);
   const pathname = usePathname();
   const lastFetch = useRef({ ws: "", at: 0 });
   const currentWs = useRef(workspaceId);
+  const onInbox = /^\/w\/[^/]+\/inbox(\/|$)/.test(pathname);
+
+  // Pesan masuk saat user di halaman lain. RLS: CS hanya menerima kontaknya.
+  useEffect(() => {
+    if (onInbox) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    const unsubscribe = subscribeWithAuth(`unread:${workspaceId}`, (channel, supabase) =>
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "contacts", filter: `workspace_id=eq.${workspaceId}` },
+        () => {
+          clearTimeout(timer);
+          timer = setTimeout(async () => {
+            const { data } = await supabase.rpc("inbox_summary", { ws: workspaceId });
+            const row = data?.[0];
+            if (row && !cancelled) setCount(Number(row.belum_dibaca));
+          }, LIVE_DEBOUNCE_MS);
+        },
+      ),
+    );
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [workspaceId, onInbox]);
 
   useEffect(() => {
     currentWs.current = workspaceId;
@@ -39,7 +71,15 @@ export function UnreadProvider({ workspaceId, children }: { workspaceId: string;
     };
   }, [workspaceId, pathname]);
 
-  return <UnreadContext value={count}>{children}</UnreadContext>;
+  return (
+    <SetUnreadContext value={setCount}>
+      <UnreadContext value={count}>{children}</UnreadContext>
+    </SetUnreadContext>
+  );
+}
+
+export function useSetUnreadCount() {
+  return useContext(SetUnreadContext);
 }
 
 export function useUnreadCount() {

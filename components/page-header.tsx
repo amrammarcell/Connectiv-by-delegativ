@@ -1,6 +1,5 @@
 // Judul halaman gaya iOS: large title 34px di atas latar grouped, tanpa bar putih.
-// Di laptop tinggi header tetap 77px: Inbox menghitung tinggi panelnya dari
-// angka ini (app/(app)/w/[slug]/inbox/layout.tsx, calc(100dvh-77px)).
+// Inbox punya judul sendiri di kolom daftarnya (components/inbox/inbox-header.tsx).
 export function PageHeader({
   title,
   description,

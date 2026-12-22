@@ -47,18 +47,18 @@ export function NotificationToggle() {
 
   if (permission === "granted") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5 px-2 text-xs text-muted-foreground">
         <BellRing aria-hidden className="size-4 text-primary" />
-        Notifikasi chat baru aktif
+        Notifikasi aktif
       </span>
     );
   }
 
   if (permission === "denied") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title="Izinkan notifikasi untuk situs ini di pengaturan browser">
+      <span className="inline-flex items-center gap-1.5 px-2 text-xs text-muted-foreground" title="Izinkan notifikasi untuk situs ini di pengaturan browser">
         <BellOff aria-hidden className="size-4" />
-        Notifikasi diblokir browser
+        Notifikasi diblokir
       </span>
     );
   }
@@ -67,10 +67,10 @@ export function NotificationToggle() {
     <button
       type="button"
       onClick={async () => setPermission(await Notification.requestPermission())}
-      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-accent"
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-foreground transition-ios hover:bg-fill pointer-coarse:min-h-11"
     >
       <Bell aria-hidden className="size-4" />
-      Aktifkan notifikasi chat baru
+      Aktifkan notifikasi
     </button>
   );
 }

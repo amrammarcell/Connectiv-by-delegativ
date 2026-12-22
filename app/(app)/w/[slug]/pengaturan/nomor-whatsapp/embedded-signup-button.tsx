@@ -141,11 +141,11 @@ export function EmbeddedSignupButton({
 
   const working = busy || pending;
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex flex-col items-start gap-2 sm:items-end">
       <Button type="button" onClick={start} disabled={working}>
         {pending ? "Menyambungkan…" : busy ? "Menunggu Meta…" : "Tambah nomor WhatsApp"}
       </Button>
-      <FormMessage state={state} className="max-w-sm text-right" />
+      <FormMessage state={state} className="max-w-sm sm:text-right" />
     </div>
   );
 }

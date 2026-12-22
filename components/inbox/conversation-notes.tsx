@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useState, useTransition } from "react";
-import { StickyNote } from "lucide-react";
+
 import { addContactNote, deleteContactNote } from "@/app/actions/contacts";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import {
   NOTES_PREVIEW,
   canDeleteNote,
@@ -97,20 +98,18 @@ export function ConversationNotes({
     <section
       aria-labelledby={headingId}
       data-testid="conversation-notes"
-      className={cn("flex flex-col gap-2 rounded-xl border bg-card px-3.5 py-3 md:gap-1.5 md:py-2.5", className)}
+      className={cn("flex flex-col gap-1.5", className)}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 id={headingId} className="flex items-center gap-1.5 text-[13px] font-bold">
-          <StickyNote aria-hidden className="size-4 text-[#b54708]" />
-          Catatan internal
-          {notes.length > 0 && <span className="font-normal text-muted-foreground">({notes.length})</span>}
-        </h3>
+      <div className="flex items-center justify-between gap-2 px-4">
+        <h2 id={headingId} className="type-section-label">
+          Catatan internal{notes.length > 0 && ` (${notes.length})`}
+        </h2>
         {notes.length > NOTES_PREVIEW && (
           <button
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((open) => !open)}
-            className="text-xs font-semibold text-primary hover:underline"
+            className="relative text-xs font-semibold text-attention-text after:absolute after:-inset-2 hover:underline"
           >
             {expanded ? "Tampilkan lebih sedikit" : `Lihat semua (${notes.length})`}
           </button>
@@ -118,7 +117,7 @@ export function ConversationNotes({
       </div>
 
       <form
-        className="flex items-start gap-2"
+        className="flex items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           save();
@@ -127,7 +126,7 @@ export function ConversationNotes({
         <label htmlFor={inputId} className="sr-only">
           Tambah catatan
         </label>
-        <textarea
+        <Textarea
           id={inputId}
           rows={1}
           maxLength={2000}
@@ -140,66 +139,55 @@ export function ConversationNotes({
               save();
             }
           }}
-          placeholder="Tambah catatan untuk tim"
-          className="min-h-9 min-w-0 flex-1 resize-y rounded-lg border border-input bg-background px-3 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          placeholder="Tambah catatan…"
+          className="max-h-40 min-h-11 flex-1 resize-none rounded-xl bg-card px-4"
         />
-        <Button type="submit" disabled={pending || !draft.trim()} className="h-9">
+        <Button type="submit" size="lg" disabled={pending || !draft.trim()} className="px-4 text-sm">
           {pending ? "Menyimpan…" : "Simpan"}
         </Button>
       </form>
       {error && (
-        <p role="alert" className="text-xs font-medium text-destructive">
+        <p role="alert" className="px-4 text-xs font-medium text-destructive">
           {error}
         </p>
       )}
 
-      <ul aria-label="Daftar catatan" className="flex max-h-64 flex-col gap-1.5 overflow-y-auto md:gap-1">
+      <ul aria-label="Daftar catatan" className="flex flex-col overflow-hidden rounded-xl bg-card">
         {shown.map((n) => (
           <li
             key={n.id}
             data-testid="conversation-note"
             title={expanded ? undefined : n.isi}
-            // Laptop: satu baris per catatan (isi · penulis · waktu) supaya header tetap pendek.
-            className={cn("rounded-lg bg-muted/60 px-2.5 py-1.5", !expanded && "md:flex md:items-baseline md:gap-3 md:py-1")}
+            className="group/row pl-4"
           >
-            <p
-              className={cn(
-                "text-[13px] whitespace-pre-line",
-                !expanded && "line-clamp-2 md:min-w-0 md:flex-1 md:truncate md:whitespace-nowrap",
-              )}
-            >
-              {n.isi}
-            </p>
-            <div
-              className={cn(
-                "mt-0.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground",
-                !expanded && "md:mt-0 md:shrink-0 md:justify-end",
-              )}
-            >
-              <span suppressHydrationWarning>
-                {(n.oleh_user && people[n.oleh_user]) || "Pengguna"} · {formatDateTime(n.pada)}
-              </span>
-              {canDeleteNote(n, currentUserId, isOwner) && (
-                <button
-                  type="button"
-                  disabled={pending}
-                  className="font-semibold text-destructive hover:underline"
-                  onClick={() => {
-                    if (!confirm("Hapus catatan ini?")) return;
-                    startTransition(async () => {
-                      const result = await deleteContactNote(slug, n.id);
-                      setError(result.error);
-                      if (!result.error) onRemoved(n.id);
-                    });
-                  }}
-                >
-                  Hapus
-                </button>
-              )}
+            <div className="flex flex-col gap-0.5 py-2.5 pr-4 group-not-last/row:hairline-b">
+              <p className={cn("text-sm leading-5 [overflow-wrap:anywhere] whitespace-pre-line", !expanded && "line-clamp-3")}>{n.isi}</p>
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span suppressHydrationWarning>
+                  {(n.oleh_user && people[n.oleh_user]) || "Pengguna"} · {formatDateTime(n.pada)}
+                </span>
+                {canDeleteNote(n, currentUserId, isOwner) && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    className="relative font-semibold text-destructive after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
+                    onClick={() => {
+                      if (!confirm("Hapus catatan ini?")) return;
+                      startTransition(async () => {
+                        const result = await deleteContactNote(slug, n.id);
+                        setError(result.error);
+                        if (!result.error) onRemoved(n.id);
+                      });
+                    }}
+                  >
+                    Hapus
+                  </button>
+                )}
+              </div>
             </div>
           </li>
         ))}
-        {!notes.length && <li className="text-xs text-muted-foreground">Belum ada catatan untuk thread ini.</li>}
+        {!notes.length && <li className="px-4 py-3 text-[13px] text-muted-foreground">Belum ada catatan untuk thread ini.</li>}
       </ul>
     </section>
   );

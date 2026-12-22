@@ -25,7 +25,7 @@ export function AddNumberForm({
 
   return (
     <>
-      <form action={action} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <form action={action} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="workspaceId">Workspace</Label>
           <NativeSelect
@@ -34,7 +34,7 @@ export function AddNumberForm({
             required
             value={workspaceId}
             onChange={(e) => setWorkspaceId(e.target.value)}
-            className="h-10"
+           
           >
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>
@@ -45,11 +45,11 @@ export function AddNumberForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="label">Label</Label>
-          <Input id="label" name="label" required maxLength={60} placeholder="CS 1 – Dewi" className="h-10" />
+          <Input id="label" name="label" required maxLength={60} placeholder="CS 1 – Dewi" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="csPemilik">CS pemilik (auto-assign)</Label>
-          <NativeSelect id="csPemilik" name="csPemilik" key={workspaceId} defaultValue="" className="h-10">
+          <NativeSelect id="csPemilik" name="csPemilik" key={workspaceId} defaultValue="">
             <option value="">Tidak ada</option>
             {options.map((m) => (
               <option key={m.userId} value={m.userId}>
@@ -60,18 +60,18 @@ export function AddNumberForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="nomorTampil">Nomor (tampilan)</Label>
-          <Input id="nomorTampil" name="nomorTampil" maxLength={30} placeholder="+62 812-..." className="h-10" />
+          <Input id="nomorTampil" name="nomorTampil" maxLength={30} placeholder="+62 812-..." />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="phoneNumberId">Phone Number ID (Meta)</Label>
-          <Input id="phoneNumberId" name="phoneNumberId" required inputMode="numeric" className="h-10" />
+          <Input id="phoneNumberId" name="phoneNumberId" required inputMode="numeric" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="wabaId">WABA / Messaging account ID</Label>
-          <Input id="wabaId" name="wabaId" required inputMode="numeric" className="h-10" />
+          <Input id="wabaId" name="wabaId" required inputMode="numeric" />
         </div>
         <div className="flex items-end">
-          <Button type="submit" disabled={pending} className="h-10">
+          <Button type="submit" disabled={pending}>
             {pending ? "Menyimpan…" : "Tambah nomor"}
           </Button>
         </div>

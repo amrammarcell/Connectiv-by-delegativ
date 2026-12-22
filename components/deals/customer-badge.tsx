@@ -17,7 +17,7 @@ export function CustomerBadge({
   return (
     <span
       className={cn(
-        "inline-flex w-fit max-w-full items-center gap-1 truncate rounded-full bg-[#ecfdf3] px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-[#05603a]",
+        "inline-flex w-fit max-w-full items-center gap-1 truncate rounded-full bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-label-secondary",
         className,
       )}
     >

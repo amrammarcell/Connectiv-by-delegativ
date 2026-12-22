@@ -3,11 +3,11 @@
 import { useActionState, useState, useTransition } from "react";
 import { FormMessage } from "@/components/form-message";
 import { NativeSelect } from "@/components/native-select";
+import { SectionCard } from "@/components/section-card";
 import { TempPasswordNotice } from "@/components/temp-password-notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PERAN, PERAN_LABEL, type Peran } from "@/lib/types";
 import { addMember, removeMember, updateMemberRole, type AddMemberState } from "./actions";
 
@@ -25,23 +25,21 @@ export function MembersManager({
   const [state, action, pending] = useActionState<AddMemberState, FormData>(addMember.bind(null, slug), {});
 
   return (
-    <div className="m-7 flex max-w-4xl flex-col gap-6">
-      <section aria-labelledby="h-tambah" className="rounded-xl border bg-card p-5">
-        <h2 id="h-tambah" className="text-base font-bold">
-          Tambah user
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Akun baru mendapat password sementara. Sampaikan ke user secara langsung, lalu minta dia
-          menggantinya lewat menu Ganti password.
-        </p>
-        <form action={action} className="mt-4 grid gap-3 sm:grid-cols-[1.4fr_1fr_auto_auto] sm:items-end">
+    <div className="flex flex-col gap-7">
+      <SectionCard
+        id="h-tambah"
+        title="Tambah user"
+        description="Akun baru mendapat password sementara. Sampaikan ke user secara langsung, lalu minta dia menggantinya lewat menu Ganti password."
+        cardClassName="p-4 sm:p-5"
+      >
+        <form action={action} className="grid gap-3 sm:grid-cols-[1.4fr_1fr_auto_auto] sm:items-end">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" required className="h-9" />
+            <Input id="email" name="email" type="email" required />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="nama">Nama (opsional)</Label>
-            <Input id="nama" name="nama" maxLength={80} className="h-9" />
+            <Input id="nama" name="nama" maxLength={80} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="peran">Peran</Label>
@@ -53,7 +51,7 @@ export function MembersManager({
               ))}
             </NativeSelect>
           </div>
-          <Button type="submit" disabled={pending} className="h-9">
+          <Button type="submit" disabled={pending}>
             {pending ? "Menambah…" : "Tambah"}
           </Button>
         </form>
@@ -61,31 +59,15 @@ export function MembersManager({
         {state.added && (
           <TempPasswordNotice email={state.added.email} tempPassword={state.added.tempPassword} className="mt-3" />
         )}
-      </section>
+      </SectionCard>
 
-      <section aria-labelledby="h-anggota" className="rounded-xl border bg-card">
-        <h2 id="h-anggota" className="border-b px-5 py-4 text-base font-bold">
-          Anggota ({members.length})
-        </h2>
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="pl-5">User</TableHead>
-                <TableHead>Peran</TableHead>
-                <TableHead className="pr-5 text-right">
-                  <span className="sr-only">Aksi</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {members.map((m) => (
-                <MemberRow key={m.userId} slug={slug} member={m} isSelf={m.userId === currentUserId} />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </section>
+      <SectionCard id="h-anggota" title={`Anggota (${members.length})`}>
+        <ul className="flex flex-col pl-4">
+          {members.map((m) => (
+            <MemberRow key={m.userId} slug={slug} member={m} isSelf={m.userId === currentUserId} />
+          ))}
+        </ul>
+      </SectionCard>
     </div>
   );
 }
@@ -100,23 +82,22 @@ function MemberRow({ slug, member, isSelf }: { slug: string; member: Member; isS
     });
 
   return (
-    <TableRow>
-      <TableCell className="pl-5">
-        <div className="flex flex-col">
-          <span className="font-semibold">
-            {member.nama ?? member.email}
-            {isSelf && <span className="ml-1.5 text-xs font-medium text-muted-foreground">(Anda)</span>}
+    // HP: nama di baris pertama, peran dan Hapus di baris kedua. Laptop: satu baris.
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 pr-4 not-last:hairline-b">
+      <div className="flex min-w-0 flex-col max-sm:w-full sm:flex-1">
+        <span className="truncate text-[15px] font-semibold">
+          {member.nama ?? member.email}
+          {isSelf && <span className="ml-1.5 text-xs font-medium text-muted-foreground">(Anda)</span>}
+        </span>
+        {member.nama && <span className="truncate text-[13px] text-muted-foreground">{member.email}</span>}
+        {error && (
+          <span role="alert" className="text-xs font-medium text-destructive">
+            {error}
           </span>
-          {member.nama && <span className="text-xs text-muted-foreground">{member.email}</span>}
-          {error && (
-            <span role="alert" className="text-xs font-medium text-destructive">
-              {error}
-            </span>
-          )}
-        </div>
-      </TableCell>
-      <TableCell>
+        )}
+      </div>
         <NativeSelect
+          className="w-36"
           aria-label={`Peran ${member.email}`}
           value={member.peran}
           disabled={isSelf || pending}
@@ -128,8 +109,7 @@ function MemberRow({ slug, member, isSelf }: { slug: string; member: Member; isS
             </option>
           ))}
         </NativeSelect>
-      </TableCell>
-      <TableCell className="pr-5 text-right">
+      <div className="flex w-20 justify-end max-sm:ml-auto">
         {!isSelf && (
           <Button
             type="button"
@@ -146,7 +126,7 @@ function MemberRow({ slug, member, isSelf }: { slug: string; member: Member; isS
             Hapus
           </Button>
         )}
-      </TableCell>
-    </TableRow>
+      </div>
+    </li>
   );
 }

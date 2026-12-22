@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { AdMetrics } from "@/lib/dashboard";
 import { formatRupiah } from "@/lib/deals";
+import { SectionCard } from "@/components/section-card";
+import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
 
 type SortKey = "biayaPerClosing" | "roas" | "biayaPerChat" | "spend";
@@ -36,39 +38,25 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
   const worst = closingCosts.length > 1 ? Math.max(...closingCosts) : null;
 
   return (
-    <section aria-labelledby="h-iklan" className="rounded-2xl border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
-        <div>
-          <h2 id="h-iklan" className="text-base font-bold">
-            Performa per iklan
-          </h2>
-          <p className="text-[13px] text-muted-foreground">
-            Atribusi first-touch · chat dan closing dari kontak yang masuk di periode ini
-          </p>
-        </div>
-        <div role="group" aria-label="Urutkan" className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">Urutkan</span>
+    <SectionCard
+      id="h-iklan"
+      title="Performa per iklan"
+      description="Atribusi first-touch · chat dan closing dari kontak yang masuk di periode ini"
+      aside={
+        <SegmentedControl aria-label="Urutkan">
           {SORTS.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              aria-pressed={sort === s.key}
-              onClick={() => setSort(s.key)}
-              className={cn(
-                "min-h-9 rounded-full border px-3 text-xs font-semibold",
-                sort === s.key ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-secondary-foreground",
-              )}
-            >
+            <SegmentedItem key={s.key} active={sort === s.key} onClick={() => setSort(s.key)} className="min-w-fit flex-auto text-xs">
               {s.label}
-            </button>
+            </SegmentedItem>
           ))}
-        </div>
-      </div>
+        </SegmentedControl>
+      }
+    >
       <div className="overflow-x-auto">
-        <Table className="min-w-[1000px]">
+        <Table className="min-w-[980px] tabular-nums">
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-5">Iklan</TableHead>
+              <TableHead>Iklan</TableHead>
               <TableHead className="text-right">Spend</TableHead>
               <TableHead className="text-right">Chat</TableHead>
               <TableHead className="text-right">Closing</TableHead>
@@ -76,13 +64,13 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
               <TableHead className="text-right">Revenue repeat</TableHead>
               <TableHead className="text-right">Biaya / chat</TableHead>
               <TableHead className="text-right font-bold text-foreground">Biaya / closing</TableHead>
-              <TableHead className="pr-5 text-right">ROAS</TableHead>
+              <TableHead className="text-right">ROAS</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {sorted.map((r) => (
               <TableRow key={r.meta_ad_id}>
-                <TableCell className="pl-5">
+                <TableCell>
                   <div className="flex flex-col">
                     <span className="font-semibold">{r.nama_iklan ?? `Iklan ${r.meta_ad_id}`}</span>
                     <span className="text-xs text-muted-foreground">{r.nama_campaign ?? `ID ${r.meta_ad_id}`}</span>
@@ -95,24 +83,38 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
                 <TableCell className="text-right">{money(r.revenue_ulang || null)}</TableCell>
                 <TableCell className="text-right">{money(r.biayaPerChat)}</TableCell>
                 <TableCell className="text-right">
-                  <span
-                    className={cn(
-                      "rounded-md px-2 py-0.5 font-bold",
-                      r.biayaPerClosing !== null && r.biayaPerClosing === best && "bg-[#ecfdf3] text-[#05603a]",
-                      r.biayaPerClosing !== null && r.biayaPerClosing === worst && "bg-[#fef3f2] text-[#b42318]",
-                    )}
-                  >
-                    {money(r.biayaPerClosing)}
-                  </span>
+                  {r.closing === 0 && r.spend > 0 ? (
+                    <span className="font-semibold text-attention-text">Belum ada</span>
+                  ) : (
+                    <span
+                      title={
+                        r.biayaPerClosing !== null && r.biayaPerClosing === best
+                          ? "Termurah"
+                          : r.biayaPerClosing !== null && r.biayaPerClosing === worst
+                            ? "Termahal"
+                            : undefined
+                      }
+                      className={cn(
+                        "inline-block rounded-full font-bold",
+                        r.biayaPerClosing !== null && r.biayaPerClosing === best && "bg-primary px-2.5 py-0.5 text-primary-foreground",
+                        r.biayaPerClosing !== null &&
+                          r.biayaPerClosing === worst &&
+                          best !== worst &&
+                          "bg-attention-soft px-2.5 py-0.5 text-attention-soft-foreground",
+                      )}
+                    >
+                      {money(r.biayaPerClosing)}
+                    </span>
+                  )}
                 </TableCell>
-                <TableCell className="pr-5 text-right font-semibold">
+                <TableCell className="text-right font-semibold">
                   {r.roas === null ? "—" : `${r.roas.toLocaleString("id-ID", { maximumFractionDigits: 1 })}x`}
                 </TableCell>
               </TableRow>
             ))}
             {organic && (
               <TableRow className="text-muted-foreground">
-                <TableCell className="pl-5">
+                <TableCell>
                   <div className="flex flex-col">
                     <span className="font-semibold text-foreground">Organik / Tidak diketahui</span>
                     <span className="text-xs">Chat tanpa data referral iklan</span>
@@ -125,7 +127,7 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
                 <TableCell className="text-right">{money(organic.revenue_ulang || null)}</TableCell>
                 <TableCell className="text-right">—</TableCell>
                 <TableCell className="text-right">—</TableCell>
-                <TableCell className="pr-5 text-right">—</TableCell>
+                <TableCell className="text-right">—</TableCell>
               </TableRow>
             )}
             {!rows.length && (
@@ -138,6 +140,6 @@ export function AdsTable({ rows }: { rows: AdMetrics[] }) {
           </TableBody>
         </Table>
       </div>
-    </section>
+    </SectionCard>
   );
 }
