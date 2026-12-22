@@ -5,6 +5,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from "next/navigat
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCheck, MessagesSquare, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { NativeSelect } from "@/components/native-select";
+import { useSetUnreadCount } from "@/components/shell-unread";
 import { EmptyState, InboxListSkeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -209,11 +210,14 @@ export function InboxList({
     return () => clearTimeout(t);
   }, [query, filters.q, navigate]);
 
+  const setUnreadCount = useSetUnreadCount();
   const refreshSummary = useCallback(async () => {
     const { data } = await supabase.rpc("inbox_summary", { ws: workspaceId });
     const row = data?.[0];
-    if (row) setSummary({ total: Number(row.total), menunggu: Number(row.menunggu), iklan: Number(row.iklan), belum_dibaca: Number(row.belum_dibaca) });
-  }, [supabase, workspaceId]);
+    if (!row) return;
+    setSummary({ total: Number(row.total), menunggu: Number(row.menunggu), iklan: Number(row.iklan), belum_dibaca: Number(row.belum_dibaca) });
+    setUnreadCount(Number(row.belum_dibaca));
+  }, [supabase, workspaceId, setUnreadCount]);
 
   // Percakapan yang sedang dibuka dianggap sudah dibaca (ConversationView
   // mencatatnya ke database).
