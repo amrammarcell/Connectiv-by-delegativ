@@ -4,11 +4,11 @@ import { useActionState, useState, useTransition } from "react";
 import type { FormState } from "@/app/actions/auth";
 import { FormMessage } from "@/components/form-message";
 import { NativeSelect } from "@/components/native-select";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import { addAdAccount, deleteAdAccount, setAdAccountActive, syncAdAccountNow } from "./actions";
 
 export type AdAccountItem = {
@@ -26,10 +26,10 @@ export function AddAdAccountForm({ workspaces }: { workspaces: { id: string; nam
   const [state, action, pending] = useActionState<FormState, FormData>(addAdAccount, {});
   return (
     <>
-      <form action={action} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <form action={action} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="ad-workspace">Workspace</Label>
-          <NativeSelect id="ad-workspace" name="workspaceId" required className="h-10">
+          <NativeSelect id="ad-workspace" name="workspaceId" required>
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.nama}
@@ -39,14 +39,14 @@ export function AddAdAccountForm({ workspaces }: { workspaces: { id: string; nam
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="metaAdAccountId">ID ad account</Label>
-          <Input id="metaAdAccountId" name="metaAdAccountId" required placeholder="act_1234567890" className="h-10" />
+          <Input id="metaAdAccountId" name="metaAdAccountId" required placeholder="act_1234567890" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="ad-nama">Nama (opsional)</Label>
-          <Input id="ad-nama" name="nama" maxLength={80} placeholder="Ads Sobatimport" className="h-10" />
+          <Input id="ad-nama" name="nama" maxLength={80} placeholder="Ads Sobatimport" />
         </div>
         <div className="flex items-end">
-          <Button type="submit" disabled={pending} className="h-10">
+          <Button type="submit" disabled={pending}>
             {pending ? "Menyimpan…" : "Tambah ad account"}
           </Button>
         </div>
@@ -76,13 +76,19 @@ export function AdAccountRow({ account }: { account: AdAccountItem }) {
   }
 
   return (
-    <li className="flex flex-col gap-1.5 border-t px-5 py-3.5 first:border-t-0">
+    <li className="flex flex-col gap-1.5 py-3.5 pr-4 not-last:hairline-b">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className={cn("flex flex-col", !account.aktif && "opacity-60")}>
-          <span className="font-semibold">{label}</span>
-          <span className="text-xs text-muted-foreground">
-            {account.meta_ad_account_id} · {account.workspace} ·{" "}
-            {account.aktif ? STATUS_LABEL[account.status_sync] : "Nonaktif — tidak disinkron"}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
+            {label}
+            <Badge
+              variant={!account.aktif || account.status_sync === "belum" ? "neutral" : account.status_sync === "ok" ? "ok" : "attention"}
+            >
+              {account.aktif ? STATUS_LABEL[account.status_sync] : "Nonaktif, tidak disinkron"}
+            </Badge>
+          </span>
+          <span className="text-[13px] break-words text-muted-foreground">
+            {account.meta_ad_account_id} · {account.workspace}
             {account.terakhir_sync_pada
               ? ` · terakhir ${new Date(account.terakhir_sync_pada).toLocaleString("id-ID", {
                   dateStyle: "medium",
@@ -96,7 +102,7 @@ export function AdAccountRow({ account }: { account: AdAccountItem }) {
           {account.aktif && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={pending}
               onClick={() => run("sync", () => syncAdAccountNow(account.id))}
             >
@@ -105,7 +111,7 @@ export function AdAccountRow({ account }: { account: AdAccountItem }) {
           )}
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={pending}
             onClick={() => run("toggle", () => setAdAccountActive(account.id, !account.aktif))}
           >
@@ -125,14 +131,14 @@ export function AdAccountRow({ account }: { account: AdAccountItem }) {
         </div>
       </div>
       {account.aktif && account.status_sync === "gagal" && account.error_terakhir && !state.success && (
-        <p className="text-xs break-all text-destructive">{account.error_terakhir}</p>
+        <p className="text-xs break-all text-attention-text">{account.error_terakhir}</p>
       )}
       {!confirmDelete && <FormMessage state={state} />}
 
       <Dialog open={confirmDelete} onOpenChange={(open) => !pending && setConfirmDelete(open)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold">Hapus ad account?</DialogTitle>
+            <DialogTitle>Hapus ad account?</DialogTitle>
             <DialogDescription>
               {label} ({account.meta_ad_account_id}) di workspace {account.workspace} akan dilepas dan tidak disinkron
               lagi. Data iklan dan spend yang sudah tersinkron tetap ada di dashboard, tetapi riwayat sync akun ini ikut
@@ -141,7 +147,7 @@ export function AdAccountRow({ account }: { account: AdAccountItem }) {
           </DialogHeader>
           {state.error && <FormMessage state={state} />}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmDelete(false)}>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => setConfirmDelete(false)}>
               Batal
             </Button>
             <Button

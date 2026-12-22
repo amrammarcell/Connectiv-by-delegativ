@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { FilterPill, Notice, SectionCard } from "@/components/section-card";
+import { Skeleton } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireSuperAdmin } from "@/lib/auth";
 import {
@@ -36,8 +40,8 @@ export default function Page({ searchParams }: PageProps<"/admin/metrik">) {
   return (
     <div className="flex flex-1 flex-col">
       <AdminHeader active="/admin/metrik" />
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-7">
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Menghitung…</p>}>
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-7 px-4 py-6 sm:px-7">
+        <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
           <MetricsContent searchParams={searchParams} />
         </Suspense>
       </main>
@@ -70,31 +74,31 @@ async function MetricsContent({ searchParams }: { searchParams: Promise<Record<s
     <>
       <section className="flex flex-col gap-3">
         <div>
-          <h1 className="text-lg font-bold">Metrik pilot</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="type-large-title">Metrik pilot</h1>
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
             Target keberhasilan pilot (PRD §2.8) per workspace, {fmtDate(dari)} – {fmtDate(sampai)} (WIB).
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Workspace">
           {list.map((w) => (
-            <Pill key={w.id} href={href(w.slug, rentang)} active={w.id === selected.id}>
+            <FilterPill key={w.id} href={href(w.slug, rentang)} active={w.id === selected.id}>
               {w.nama}
-            </Pill>
+            </FilterPill>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rentang">
+        <SegmentedControl aria-label="Rentang" className="sm:w-fit">
           {(Object.keys(PILOT_RANGES) as PilotRangeKey[]).map((k) => (
-            <Pill key={k} href={href(selected.slug, k)} active={k === rentang}>
+            <SegmentedItem key={k} active={k === rentang} render={<Link href={href(selected.slug, k)} />}>
               {PILOT_RANGES[k]}
-            </Pill>
+            </SegmentedItem>
           ))}
-        </div>
+        </SegmentedControl>
       </section>
 
       {error || !raw ? (
-        <p role="alert" className="rounded-xl border bg-card p-5 text-sm text-destructive">
+        <Notice role="alert" tone="destructive">
           Metrik gagal dihitung: {error?.message ?? "tidak ada data"}
-        </p>
+        </Notice>
       ) : (
         <MetricsBody raw={raw} days={days} />
       )}
@@ -102,25 +106,10 @@ async function MetricsContent({ searchParams }: { searchParams: Promise<Record<s
   );
 }
 
-function Pill({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "rounded-full border px-3 py-1 text-sm font-semibold",
-        active ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
-      )}
-    >
-      {children}
-    </Link>
-  );
-}
-
-const STATUS_STYLE: Record<Metric["status"], { label: string; className: string }> = {
-  hijau: { label: "Tercapai", className: "bg-primary/10 text-primary" },
-  merah: { label: "Belum tercapai", className: "bg-destructive/10 text-destructive" },
-  kosong: { label: "Belum ada data", className: "bg-muted text-muted-foreground" },
+const STATUS_STYLE: Record<Metric["status"], { label: string; variant: "ok" | "attention-soft" | "neutral" }> = {
+  hijau: { label: "Tercapai", variant: "ok" },
+  merah: { label: "Belum tercapai", variant: "attention-soft" },
+  kosong: { label: "Belum ada data", variant: "neutral" },
 };
 
 function MetricsBody({ raw, days }: { raw: PilotRaw; days: number }) {
@@ -132,41 +121,23 @@ function MetricsBody({ raw, days }: { raw: PilotRaw; days: number }) {
     <>
       <section aria-label="Ringkasan metrik" className="grid gap-3 sm:grid-cols-2">
         {metrics.map((m) => (
-          <div
-            key={m.key}
-            className={cn(
-              "rounded-xl border bg-card p-5",
-              m.status === "hijau" && "border-primary/40",
-              m.status === "merah" && "border-destructive/40",
-            )}
-          >
+          <div key={m.key} className="flex flex-col gap-1 rounded-2xl bg-card px-[18px] py-4">
             <div className="flex items-start justify-between gap-2">
-              <h2 className="text-sm font-semibold text-muted-foreground">{m.label}</h2>
-              <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_STYLE[m.status].className)}>
-                {STATUS_STYLE[m.status].label}
-              </span>
+              <h2 className="text-[13px] text-muted-foreground">{m.label}</h2>
+              <Badge variant={STATUS_STYLE[m.status].variant}>{STATUS_STYLE[m.status].label}</Badge>
             </div>
-            <p
-              className={cn(
-                "mt-2 text-3xl font-bold tabular-nums",
-                m.status === "hijau" && "text-primary",
-                m.status === "merah" && "text-destructive",
-              )}
-            >
+            <p className="text-[26px] leading-8 font-bold tracking-[-0.02em] tabular-nums">
               {m.display}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Target {m.target} · {m.basis}
             </p>
           </div>
         ))}
       </section>
 
-      <section aria-labelledby="h-cara" className="rounded-xl border bg-card p-5 text-sm">
-        <h2 id="h-cara" className="text-base font-bold">
-          Cara menghitung
-        </h2>
-        <dl className="mt-3 flex flex-col gap-3">
+      <SectionCard id="h-cara" title="Cara menghitung" cardClassName="p-4 text-sm sm:p-5">
+        <dl className="flex flex-col gap-3">
           <div>
             <dt className="font-semibold">Pesan ter-mirror</dt>
             <dd className="text-muted-foreground">
@@ -210,35 +181,32 @@ function MetricsBody({ raw, days }: { raw: PilotRaw; days: number }) {
             </dd>
           </div>
         </dl>
-      </section>
+      </SectionCard>
 
-      <section aria-labelledby="h-kunjungan" className="rounded-xl border bg-card">
-        <h2 id="h-kunjungan" className="border-b px-5 py-4 text-base font-bold">
-          Kunjungan dashboard
-        </h2>
+      <SectionCard id="h-kunjungan" title="Kunjungan dashboard">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-5">Nama</TableHead>
+                <TableHead>Nama</TableHead>
                 <TableHead>Peran</TableHead>
                 <TableHead className="text-right">Kunjungan</TableHead>
                 <TableHead className="text-right">Per minggu</TableHead>
-                <TableHead className="pr-5">Terakhir</TableHead>
+                <TableHead>Terakhir</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visits.map((v) => (
                 <TableRow key={v.user_id}>
-                  <TableCell className="pl-5 font-semibold">{v.nama}</TableCell>
+                  <TableCell className="font-semibold">{v.nama}</TableCell>
                   <TableCell>{PERAN_LABEL[v.peran] ?? v.peran}</TableCell>
                   <TableCell className="text-right tabular-nums">{v.kunjungan.toLocaleString("id-ID")}</TableCell>
                   <TableCell
-                    className={cn("text-right font-semibold tabular-nums", v.memenuhi ? "text-primary" : "text-destructive")}
+                    className={cn("text-right font-semibold tabular-nums", !v.memenuhi && "text-attention-text")}
                   >
                     {v.perMinggu.toLocaleString("id-ID", { maximumFractionDigits: 1 })}x
                   </TableCell>
-                  <TableCell className="pr-5 whitespace-nowrap">{v.terakhir ? fmtDateTime(v.terakhir) : "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap">{v.terakhir ? fmtDateTime(v.terakhir) : "—"}</TableCell>
                 </TableRow>
               ))}
               {!visits.length && (
@@ -251,7 +219,7 @@ function MetricsBody({ raw, days }: { raw: PilotRaw; days: number }) {
             </TableBody>
           </Table>
         </div>
-      </section>
+      </SectionCard>
     </>
   );
 }

@@ -103,12 +103,14 @@ export function ConversationSkeleton() {
 
 export function TableSkeleton({ rows = 8, className }: { rows?: number; className?: string }) {
   return (
-    <div className={cn("m-4 overflow-hidden rounded-2xl bg-card sm:m-7", className)}>
+    <div className={cn("flex flex-col gap-3 px-4 pt-1 pb-8 sm:px-7", className)}>
       <LoadingLabel label="Memuat…" />
-      <div className="flex gap-3 hairline-b p-4">
-        <Skeleton className="h-10 flex-1 rounded-[10px]" />
-        <Skeleton className="h-10 w-32" />
+      <div className="flex gap-2">
+        <Skeleton className="h-9 flex-1 rounded-[10px] sm:max-w-md" />
+        <Skeleton className="h-9 w-16 rounded-full" />
       </div>
+      <Skeleton className="h-9 w-full rounded-[10px] sm:max-w-xl" />
+      <div className="overflow-hidden rounded-2xl bg-card">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-4 px-5 py-3.5 not-last:hairline-b">
           <div className="flex flex-1 flex-col gap-2">
@@ -120,6 +122,7 @@ export function TableSkeleton({ rows = 8, className }: { rows?: number; classNam
           <Skeleton className="h-4 w-14" />
         </div>
       ))}
+      </div>
     </div>
   );
 }

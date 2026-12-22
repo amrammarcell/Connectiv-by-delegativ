@@ -18,7 +18,7 @@ export function CreateWorkspaceForm() {
 
   return (
     <>
-      <form action={action} className="mt-4 grid gap-4 sm:grid-cols-2">
+      <form action={action} className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="nama">Nama workspace</Label>
           <Input
@@ -32,12 +32,12 @@ export function CreateWorkspaceForm() {
               if (!slugEdited) setSlug(slugify(e.target.value));
             }}
             placeholder="Butik Aisyah"
-            className="h-10"
+           
           />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="slug">Alamat (slug)</Label>
-          <div className="flex h-10 items-center rounded-lg border border-input bg-background pl-2.5 text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+          <div className="flex h-9 items-center rounded-[10px] bg-fill pl-3 text-base transition-ios focus-within:bg-card focus-within:ring-2 focus-within:ring-ring md:text-[15px] pointer-coarse:h-11">
             <span className="text-muted-foreground">/w/</span>
             <input
               id="slug"
@@ -50,20 +50,20 @@ export function CreateWorkspaceForm() {
                 setSlugEdited(true);
                 setSlug(e.target.value);
               }}
-              className="h-full min-w-0 flex-1 bg-transparent pr-2.5 outline-none"
+              className="h-full min-w-0 flex-1 bg-transparent pr-3 outline-none"
             />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="ownerEmail">Email Owner (klien)</Label>
-          <Input id="ownerEmail" name="ownerEmail" type="email" required className="h-10" />
+          <Input id="ownerEmail" name="ownerEmail" type="email" required />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="ownerNama">Nama Owner (opsional)</Label>
-          <Input id="ownerNama" name="ownerNama" maxLength={80} className="h-10" />
+          <Input id="ownerNama" name="ownerNama" maxLength={80} />
         </div>
         <div className="sm:col-span-2">
-          <Button type="submit" disabled={pending} className="h-10">
+          <Button type="submit" disabled={pending}>
             {pending ? "Membuat…" : "Buat workspace"}
           </Button>
         </div>
@@ -71,7 +71,7 @@ export function CreateWorkspaceForm() {
       <FormMessage state={state} className="mt-3" />
       {state.created && (
         <div className="mt-3 flex flex-col gap-2">
-          <p role="status" className="text-sm font-medium text-primary">
+          <p role="status" className="text-sm font-medium text-ok">
             Workspace {state.created.nama} dibuat.{" "}
             <Link href={`/w/${state.created.slug}/pengaturan`} className="font-semibold underline">
               Buka workspace

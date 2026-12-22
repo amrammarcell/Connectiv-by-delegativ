@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { TriangleAlert } from "lucide-react";
+import { SectionCard } from "@/components/section-card";
+import { Skeleton } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireSuperAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,14 +35,25 @@ export default function AdminPage() {
   return (
     <div className="flex flex-1 flex-col">
       <AdminHeader active="/admin" />
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-7">
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Memuat…</p>}>
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-7 px-4 py-6 sm:px-7">
+        <Suspense fallback={<AdminSkeleton />}>
           <AdminContent />
         </Suspense>
         <Suspense fallback={null}>
           <DbSizeCard />
         </Suspense>
       </main>
+    </div>
+  );
+}
+
+function AdminSkeleton() {
+  return (
+    <div role="status" className="flex flex-col gap-7">
+      <span className="sr-only">Memuat…</span>
+      <Skeleton className="h-56 rounded-2xl" />
+      <Skeleton className="h-40 rounded-2xl" />
+      <Skeleton className="h-72 rounded-2xl" />
     </div>
   );
 }
@@ -103,29 +119,22 @@ async function AdminContent() {
     <>
       <OpsAlerts />
 
-      <section aria-labelledby="h-buat" className="rounded-xl border bg-card p-5">
-        <h1 id="h-buat" className="text-lg font-bold">
-          Buat workspace klien
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Satu workspace per klien. Stage pipeline default dibuat otomatis.
-        </p>
+      <SectionCard
+        id="h-buat"
+        heading="h1"
+        title="Buat workspace klien"
+        description="Satu workspace per klien. Stage pipeline default dibuat otomatis."
+        cardClassName="p-4 sm:p-5"
+      >
         <CreateWorkspaceForm />
-      </section>
+      </SectionCard>
 
-      <section aria-labelledby="h-webhook" className="rounded-xl border bg-card">
-        <div className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2 id="h-webhook" className="text-base font-bold">
-              Pemantauan webhook WhatsApp
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Tertunda = belum diproses tanpa error. Gagal = belum diproses dengan error (termasuk nomor belum terdaftar).
-              Proses ulang juga berjalan otomatis setiap hari.
-            </p>
-          </div>
-          <ReprocessButton disabled={pendingTotal === 0} />
-        </div>
+      <SectionCard
+        id="h-webhook"
+        title="Pemantauan webhook WhatsApp"
+        description="Tertunda = belum diproses tanpa error. Gagal = belum diproses dengan error (termasuk nomor belum terdaftar). Proses ulang juga berjalan otomatis setiap hari."
+        aside={<ReprocessButton disabled={pendingTotal === 0} />}
+      >
         {webhookStatsError ? (
           <p role="alert" className="px-5 py-4 text-sm text-destructive">
             Statistik webhook gagal dimuat: {webhookStatsError.message}
@@ -135,25 +144,25 @@ async function AdminContent() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-5">Sumber</TableHead>
+                  <TableHead>Sumber</TableHead>
                   <TableHead className="text-right">Total</TableHead>
                   <TableHead className="text-right">Tertunda</TableHead>
                   <TableHead className="text-right">Gagal</TableHead>
                   <TableHead>Terakhir diterima</TableHead>
-                  <TableHead className="pr-5">Error terakhir</TableHead>
+                  <TableHead>Error terakhir</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {(webhookStats ?? []).map((w) => (
                   <TableRow key={w.sumber}>
-                    <TableCell className="pl-5 font-semibold">{SUMBER_LABEL[w.sumber] ?? w.sumber}</TableCell>
+                    <TableCell className="font-semibold">{SUMBER_LABEL[w.sumber] ?? w.sumber}</TableCell>
                     <TableCell className="text-right tabular-nums">{Number(w.total).toLocaleString("id-ID")}</TableCell>
                     <TableCell
-                      className={cn("text-right tabular-nums", Number(w.tertunda) > 0 && "font-semibold text-amber-700")}
+                      className={cn("text-right tabular-nums", Number(w.tertunda) > 0 && "font-semibold text-attention-text")}
                     >
                       {Number(w.tertunda).toLocaleString("id-ID")}
                     </TableCell>
-                    <TableCell className={cn("text-right tabular-nums", Number(w.gagal) > 0 && "font-semibold text-destructive")}>
+                    <TableCell className={cn("text-right tabular-nums", Number(w.gagal) > 0 && "font-bold text-attention-text")}>
                       {Number(w.gagal).toLocaleString("id-ID")}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
@@ -167,7 +176,7 @@ async function AdminContent() {
                     <TableCell className="max-w-[320px] pr-5">
                       {w.error_terakhir ? (
                         <span className="flex flex-col">
-                          <span className="text-xs break-all text-destructive">{w.error_terakhir}</span>
+                          <span className="text-xs break-all text-attention-text">{w.error_terakhir}</span>
                           {w.error_terakhir_pada && (
                             <span className="text-xs text-muted-foreground">{formatDateTime(w.error_terakhir_pada)}</span>
                           )}
@@ -189,33 +198,31 @@ async function AdminContent() {
             </Table>
           </div>
         )}
-      </section>
+      </SectionCard>
 
-      <section aria-labelledby="h-nomor" className="rounded-xl border bg-card">
-        <div className="border-b px-5 py-4">
-          <h2 id="h-nomor" className="text-base font-bold">
-            Nomor WhatsApp ({numbers?.length ?? 0})
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Pendaftaran manual untuk uji. Webhook yang tertunda karena nomor belum terdaftar diproses ulang otomatis.
-          </p>
+      <SectionCard
+        id="h-nomor"
+        title={`Nomor WhatsApp (${numbers?.length ?? 0})`}
+        description="Pendaftaran manual untuk uji. Webhook yang tertunda karena nomor belum terdaftar diproses ulang otomatis."
+      >
+        <div className="p-4 hairline-b sm:p-5">
           <AddNumberForm workspaces={(workspaces ?? []).map((w) => ({ id: w.id, nama: w.nama }))} members={members} />
         </div>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-5">Nomor</TableHead>
+                <TableHead>Nomor</TableHead>
                 <TableHead>Workspace</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Pesan terakhir</TableHead>
-                <TableHead className="pr-5">Balasan CS dari aplikasi</TableHead>
+                <TableHead>Balasan CS dari aplikasi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {numberRows.map((n) => (
                 <TableRow key={n.id}>
-                  <TableCell className="pl-5">
+                  <TableCell>
                     <div className="flex flex-col">
                       <span className="font-semibold">{n.label}</span>
                       <span className="text-xs text-muted-foreground">
@@ -226,15 +233,19 @@ async function AdminContent() {
                   <TableCell>{n.workspaces.nama}</TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-1">
-                      <span className={cn("font-semibold", n.status === "aktif" ? "text-primary" : "text-destructive")}>
+                      <Badge variant={n.status === "aktif" ? "ok" : "attention"} className="w-fit">
                         {n.status === "aktif" ? "Aktif" : "Terputus"}
-                      </span>
+                      </Badge>
                       {n.warnings.map((w) => (
                         <span
                           key={w.text}
-                          className={cn("max-w-[280px] text-xs", w.level === "merah" ? "text-destructive" : "text-amber-700")}
+                          className={cn(
+                            "flex max-w-[280px] items-start gap-1 text-xs whitespace-normal",
+                            w.level === "merah" ? "font-bold text-attention-text" : "text-label-secondary",
+                          )}
                         >
-                          ⚠ {w.text}
+                          <TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0" />
+                          {w.text}
                         </span>
                       ))}
                     </div>
@@ -242,7 +253,7 @@ async function AdminContent() {
                   <TableCell className="whitespace-nowrap">
                     {n.terakhir_terima_pesan ? formatDateTime(n.terakhir_terima_pesan) : "Belum ada"}
                   </TableCell>
-                  <TableCell className="pr-5 whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap">
                     {n.terakhir_balasan_cs ? formatDateTime(n.terakhir_balasan_cs) : "Belum ada"}
                   </TableCell>
                 </TableRow>
@@ -257,38 +268,33 @@ async function AdminContent() {
             </TableBody>
           </Table>
         </div>
-      </section>
+      </SectionCard>
 
-      <section aria-labelledby="h-iklan" className="rounded-xl border bg-card">
-        <div className="border-b px-5 py-4">
-          <h2 id="h-iklan" className="text-base font-bold">
-            Akun iklan Meta ({adAccounts?.length ?? 0})
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Spend harian per iklan ditarik otomatis setiap hari pukul 02.00 WIB. Butuh token system user dengan akses ads_read.
-          </p>
+      <SectionCard
+        id="h-iklan"
+        title={`Akun iklan Meta (${adAccounts?.length ?? 0})`}
+        description="Spend harian per iklan ditarik otomatis setiap hari pukul 02.00 WIB. Butuh token system user dengan akses ads_read."
+      >
+        <div className="p-4 hairline-b sm:p-5">
           <AddAdAccountForm workspaces={(workspaces ?? []).map((w) => ({ id: w.id, nama: w.nama }))} />
         </div>
-        <ul>
+        <ul className="flex flex-col pl-4">
           {(adAccounts ?? []).map((a) => (
             <AdAccountRow key={a.id} account={{ ...a, workspace: a.workspaces.nama }} />
           ))}
-          {!adAccounts?.length && <li className="px-5 py-6 text-center text-sm text-muted-foreground">Belum ada akun iklan.</li>}
+          {!adAccounts?.length && <li className="py-6 pr-4 text-center text-sm text-muted-foreground">Belum ada akun iklan.</li>}
         </ul>
-      </section>
+      </SectionCard>
 
-      <section aria-labelledby="h-daftar" className="rounded-xl border bg-card">
-        <h2 id="h-daftar" className="border-b px-5 py-4 text-base font-bold">
-          Semua workspace ({workspaces?.length ?? 0})
-        </h2>
+      <SectionCard id="h-daftar" title={`Semua workspace (${workspaces?.length ?? 0})`}>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-5">Workspace</TableHead>
+                <TableHead>Workspace</TableHead>
                 <TableHead>Anggota</TableHead>
                 <TableHead>Dibuat</TableHead>
-                <TableHead className="pr-5 text-right">
+                <TableHead className="text-right">
                   <span className="sr-only">Aksi</span>
                 </TableHead>
               </TableRow>
@@ -296,7 +302,7 @@ async function AdminContent() {
             <TableBody>
               {(workspaces ?? []).map((w) => (
                 <TableRow key={w.id}>
-                  <TableCell className="pl-5">
+                  <TableCell>
                     <div className="flex flex-col">
                       <span className="font-semibold">{w.nama}</span>
                       <span className="text-xs text-muted-foreground">/w/{w.slug}</span>
@@ -311,8 +317,8 @@ async function AdminContent() {
                       timeZone: "Asia/Jakarta",
                     })}
                   </TableCell>
-                  <TableCell className="pr-5 text-right">
-                    <Link href={`/w/${w.slug}/pengaturan`} className="text-sm font-semibold">
+                  <TableCell className="text-right">
+                    <Link href={`/w/${w.slug}/pengaturan`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                       Buka
                     </Link>
                   </TableCell>
@@ -328,7 +334,7 @@ async function AdminContent() {
             </TableBody>
           </Table>
         </div>
-      </section>
+      </SectionCard>
     </>
   );
 }

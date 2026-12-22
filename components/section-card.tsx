@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 // Bagian halaman gaya grouped iOS: label kapital kecil di atas kartu putih,
@@ -37,6 +38,22 @@ export function SectionCard({
       <div className={cn("flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card", cardClassName)}>{children}</div>
       {footer && <p className="px-4 text-[13px] leading-[18px] text-muted-foreground">{footer}</p>}
     </section>
+  );
+}
+
+// Pil filter berupa tautan (halaman Admin).
+export function FilterPill({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "inline-flex min-h-8 items-center rounded-full px-3 text-[13px] font-semibold transition-ios pointer-coarse:min-h-11",
+        active ? "bg-primary text-primary-foreground" : "bg-fill text-label-secondary hover:bg-[#d8d8dd]",
+      )}
+    >
+      {children}
+    </Link>
   );
 }
 

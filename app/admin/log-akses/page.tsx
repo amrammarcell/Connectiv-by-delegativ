@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+
 import { Suspense } from "react";
+import { FilterPill, SectionCard } from "@/components/section-card";
+import { Skeleton } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireSuperAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
+
 import { getAllWorkspaces } from "@/lib/workspace-data";
 import { AdminHeader } from "../admin-header";
 
@@ -16,8 +19,8 @@ export default function Page({ searchParams }: PageProps<"/admin/log-akses">) {
   return (
     <div className="flex flex-1 flex-col">
       <AdminHeader active="/admin/log-akses" />
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-7">
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Memuat…</p>}>
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-7 px-4 py-6 sm:px-7">
+        <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
           <LogContent searchParams={searchParams} />
         </Suspense>
       </main>
@@ -42,29 +45,22 @@ async function LogContent({ searchParams }: { searchParams: Promise<Record<strin
   const names = new Map(workspaces.map((w) => [w.id, w.nama]));
 
   return (
-    <section aria-labelledby="h-log" className="rounded-xl border bg-card">
-      <div className="flex flex-col gap-3 border-b px-5 py-4">
-        <div>
-          <h1 id="h-log" className="text-base font-bold">
-            Log akses Super Admin
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Setiap kali Super Admin membuka atau mengubah data workspace klien yang bukan workspace-nya sendiri. Membuka
-            halaman yang sama dalam 1 menit dicatat sekali. Log tidak bisa diubah atau dihapus dari aplikasi. Menampilkan{" "}
-            {LIMIT} entri terbaru.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter workspace">
-          <FilterLink href="/admin/log-akses" active={!selected}>
+    <SectionCard
+      id="h-log"
+      heading="h1"
+      title="Log akses Super Admin"
+      description={`Setiap kali Super Admin membuka atau mengubah data workspace klien yang bukan workspace-nya sendiri. Membuka halaman yang sama dalam 1 menit dicatat sekali. Log tidak bisa diubah atau dihapus dari aplikasi. Menampilkan ${LIMIT} entri terbaru.`}
+    >
+        <div className="flex flex-wrap gap-1.5 p-4 hairline-b" role="group" aria-label="Filter workspace">
+          <FilterPill href="/admin/log-akses" active={!selected}>
             Semua
-          </FilterLink>
+          </FilterPill>
           {workspaces.map((w) => (
-            <FilterLink key={w.id} href={`/admin/log-akses?ws=${encodeURIComponent(w.slug)}`} active={w.id === selected?.id}>
+            <FilterPill key={w.id} href={`/admin/log-akses?ws=${encodeURIComponent(w.slug)}`} active={w.id === selected?.id}>
               {w.nama}
-            </FilterLink>
+            </FilterPill>
           ))}
         </div>
-      </div>
       {error ? (
         <p role="alert" className="px-5 py-4 text-sm text-destructive">
           Log gagal dimuat: {error.message}
@@ -74,17 +70,17 @@ async function LogContent({ searchParams }: { searchParams: Promise<Record<strin
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-5">Waktu</TableHead>
+                <TableHead>Waktu</TableHead>
                 <TableHead>Super Admin</TableHead>
                 <TableHead>Workspace</TableHead>
                 <TableHead>Halaman</TableHead>
-                <TableHead className="pr-5">Jenis</TableHead>
+                <TableHead>Jenis</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {(rows ?? []).map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell className="pl-5 whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap">
                     {new Date(r.pada).toLocaleString("id-ID", {
                       dateStyle: "medium",
                       timeStyle: "medium",
@@ -98,8 +94,10 @@ async function LogContent({ searchParams }: { searchParams: Promise<Record<strin
                     )}
                   </TableCell>
                   <TableCell className="max-w-[280px] font-mono text-xs break-all">{r.path}</TableCell>
-                  <TableCell className={cn("pr-5", r.aksi === "aksi" && "font-semibold text-amber-700")}>
-                    {r.aksi === "aksi" ? "Mengubah data" : "Melihat"}
+                  <TableCell>
+                    <Badge variant={r.aksi === "aksi" ? "attention-soft" : "neutral"}>
+                      {r.aksi === "aksi" ? "Mengubah data" : "Melihat"}
+                    </Badge>
                   </TableCell>
                 </TableRow>
               ))}
@@ -114,21 +112,6 @@ async function LogContent({ searchParams }: { searchParams: Promise<Record<strin
           </Table>
         </div>
       )}
-    </section>
-  );
-}
-
-function FilterLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "rounded-full border px-3 py-1 text-sm font-semibold",
-        active ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
-      )}
-    >
-      {children}
-    </Link>
+    </SectionCard>
   );
 }
