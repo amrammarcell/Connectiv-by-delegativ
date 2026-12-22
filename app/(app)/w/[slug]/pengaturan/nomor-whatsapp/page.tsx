@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ChevronLeft } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { Notice, SectionCard } from "@/components/section-card";
+import { SettingsSkeleton } from "@/components/states";
 import { requireWorkspace } from "@/lib/auth";
 import { techProviderEnv } from "@/lib/env.server";
 import { formatDateTime } from "@/lib/format";
@@ -18,7 +21,7 @@ export default function Page({ params }: PageProps<"/w/[slug]/pengaturan/nomor-w
   return (
     <>
       <PageHeader title="Nomor WhatsApp" description="Nomor sales yang tersambung, CS pemilik, dan statusnya" />
-      <Suspense fallback={<p className="m-7 text-sm text-muted-foreground">Memuat…</p>}>
+      <Suspense fallback={<SettingsSkeleton />}>
         <NumbersSection params={params} />
       </Suspense>
     </>
@@ -31,9 +34,7 @@ async function NumbersSection({ params }: { params: Promise<{ slug: string }> })
 
   if (!access.canManage) {
     return (
-      <p className="m-7 max-w-xl rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-        Hanya Owner workspace yang bisa mengelola nomor WhatsApp.
-      </p>
+      <Notice className="mx-4 max-w-xl p-5 text-[15px] sm:mx-7">Hanya Owner workspace yang bisa mengelola nomor WhatsApp.</Notice>
     );
   }
 
@@ -79,23 +80,22 @@ async function NumbersSection({ params }: { params: Promise<{ slug: string }> })
   const env = techProviderEnv();
 
   return (
-    <div className="m-7 flex max-w-4xl flex-col gap-6">
-      <Link href={`/w/${slug}/pengaturan`} className="text-sm font-medium text-primary hover:underline">
-        ← Kembali ke Pengaturan
+    <div className="flex max-w-4xl flex-col gap-5 px-4 pt-1 pb-8 sm:px-7">
+      <Link
+        href={`/w/${slug}/pengaturan`}
+        aria-label="Kembali ke Pengaturan"
+        className="-ml-2 inline-flex min-h-9 w-fit items-center rounded-[10px] pr-2 text-[15px] font-medium text-attention-text pointer-coarse:min-h-11"
+      >
+        <ChevronLeft aria-hidden className="size-5" />
+        Pengaturan
       </Link>
 
-      <section aria-labelledby="h-nomor" className="rounded-xl border bg-card">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4">
-          <div className="flex flex-col gap-1">
-            <h2 id="h-nomor" className="text-base font-bold">
-              Nomor tersambung ({rows.length})
-            </h2>
-            <p className="max-w-lg text-sm text-muted-foreground">
-              CS tetap membalas dari aplikasi WhatsApp Business di HP. Chat baru dari nomor ini otomatis diberikan ke
-              CS pemiliknya.
-            </p>
-          </div>
-          {env ? (
+      <SectionCard
+        id="h-nomor"
+        title={`Nomor tersambung (${rows.length})`}
+        description="CS tetap membalas dari aplikasi WhatsApp Business di HP. Chat baru dari nomor ini otomatis diberikan ke CS pemiliknya."
+        aside={
+          env ? (
             <EmbeddedSignupButton
               slug={slug}
               appId={env.META_APP_ID}
@@ -103,13 +103,14 @@ async function NumbersSection({ params }: { params: Promise<{ slug: string }> })
               graphVersion={env.META_GRAPH_VERSION}
             />
           ) : (
-            <p className="max-w-xs text-right text-xs text-muted-foreground">
+            <p className="max-w-xs text-[13px] leading-[18px] text-muted-foreground sm:text-right">
               Penyambungan nomor sendiri belum aktif. Hubungi Delegativ untuk menambah nomor.
             </p>
-          )}
-        </div>
+          )
+        }
+      >
         <NumbersTable slug={slug} numbers={rows} members={members} />
-      </section>
+      </SectionCard>
     </div>
   );
 }
