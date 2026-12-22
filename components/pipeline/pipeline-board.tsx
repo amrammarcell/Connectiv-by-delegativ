@@ -645,7 +645,7 @@ function ContactCard({
           ))}
         </ul>
       ) : (
-        number && <NumberBadge number={number} />
+        number && <NumberBadge number={number} className="self-start" />
       )}
       <span className="truncate text-xs text-muted-foreground">{assignee ? `CS ${assignee}` : "Belum di-assign"}</span>
       {stage.tipe === "closing" && deal?.nilai ? (
