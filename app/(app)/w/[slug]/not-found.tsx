@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/states";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export default function NotFound() {
   return (
-    <EmptyState icon={SearchX} title="Data tidak ditemukan" className="m-3 rounded-xl border bg-card sm:m-7">
+    <EmptyState icon={SearchX} title="Data tidak ditemukan" className="mx-4 mt-4 rounded-2xl bg-card sm:mx-7">
       <p>Kontak atau halaman ini tidak ada, atau Anda tidak punya akses (mis. kontak milik CS lain).</p>
-      <Link href="." className="mt-3 inline-flex min-h-9 items-center rounded-lg border px-3 font-semibold text-secondary-foreground hover:bg-muted">
+      <Link href="." className={cn(buttonVariants({ variant: "secondary" }), "mt-4")}>
         Kembali
       </Link>
     </EmptyState>

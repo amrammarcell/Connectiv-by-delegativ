@@ -2,7 +2,9 @@
 
 import { useRef, useState, useTransition } from "react";
 import { addContactNote, deleteContactNote } from "@/app/actions/contacts";
+import { SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/format";
 
 export type Note = { id: string; isi: string; pada: string; oleh_user: string | null };
@@ -27,14 +29,14 @@ export function ContactNotes({
   const formRef = useRef<HTMLFormElement>(null);
 
   return (
-    <section aria-labelledby="h-catatan" className="rounded-xl border bg-card p-5">
-      <h2 id="h-catatan" className="text-base font-bold">
-        Catatan internal
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">Hanya terlihat oleh tim di Connectiv, tidak dikirim ke pelanggan.</p>
+    <SectionCard
+      id="h-catatan"
+      title="Catatan internal"
+      description="Hanya terlihat oleh tim di Connectiv, tidak dikirim ke pelanggan."
+    >
       <form
         ref={formRef}
-        className="mt-4 flex flex-col gap-2"
+        className="flex flex-col gap-3 p-4"
         action={(formData) =>
           startTransition(async () => {
             const result = await addContactNote(slug, contactId, String(formData.get("isi") ?? ""));
@@ -46,17 +48,17 @@ export function ContactNotes({
         <label htmlFor="isi" className="sr-only">
           Catatan baru
         </label>
-        <textarea
+        <Textarea
           id="isi"
           name="isi"
           rows={3}
           maxLength={2000}
           required
           placeholder="Mis. minta dikirimi katalog warna, follow up Jumat"
-          className="rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="bg-muted"
         />
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={pending} className="h-9">
+          <Button type="submit" disabled={pending}>
             {pending ? "Menyimpan…" : "Simpan catatan"}
           </Button>
           {error && (
@@ -67,11 +69,11 @@ export function ContactNotes({
         </div>
       </form>
 
-      <ul className="mt-5 flex flex-col gap-3">
+      <ul className="flex flex-col pl-4 hairline-t">
         {notes.map((n) => (
-          <li key={n.id} className="rounded-lg bg-muted/60 px-3 py-2.5">
-            <p className="text-sm whitespace-pre-line">{n.isi}</p>
-            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <li key={n.id} className="py-3 pr-4 not-last:hairline-b">
+            <p className="text-[15px] leading-[21px] break-words whitespace-pre-line">{n.isi}</p>
+            <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
               <span suppressHydrationWarning>
                 {(n.oleh_user && people[n.oleh_user]) ?? "Pengguna"} · {formatDateTime(n.pada)}
               </span>
@@ -79,7 +81,7 @@ export function ContactNotes({
                 <button
                   type="button"
                   disabled={pending}
-                  className="font-semibold text-destructive hover:underline"
+                  className="-my-1 rounded-sm px-1 py-1 font-semibold text-destructive hover:underline pointer-coarse:-my-3 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   onClick={() => {
                     if (confirm("Hapus catatan ini?")) {
                       startTransition(async () => setError((await deleteContactNote(slug, n.id)).error));
@@ -92,8 +94,8 @@ export function ContactNotes({
             </div>
           </li>
         ))}
-        {!notes.length && <li className="text-sm text-muted-foreground">Belum ada catatan.</li>}
+        {!notes.length && <li className="py-3 pr-4 text-sm text-muted-foreground">Belum ada catatan.</li>}
       </ul>
-    </section>
+    </SectionCard>
   );
 }

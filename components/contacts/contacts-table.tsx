@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search, SearchX, Users } from "lucide-react";
 import { FilterForm } from "@/components/filter-form";
+import { NativeSelect } from "@/components/native-select";
 import { SourceBadge } from "@/components/inbox/response-badge";
 import type { InboxContact, Lookup } from "@/components/inbox/types";
 import { EmptyState } from "@/components/states";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatListTime, formatPhone } from "@/lib/format";
 import { adLabel } from "@/lib/inbox-filters";
@@ -38,7 +41,6 @@ function hrefWith(slug: string, filters: ContactFilters, hal: number) {
   return `/w/${slug}/kontak${s ? `?${s}` : ""}`;
 }
 
-const selectClass = "h-10 min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm";
 
 export function ContactsTable({
   slug,
@@ -71,40 +73,32 @@ export function ContactsTable({
   const ads = adIds.map((id) => ({ id, nama: adLabel(id, null, adNames) })).sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 
   return (
-    <section aria-label="Daftar kontak" className="m-3 rounded-xl border bg-card sm:m-7">
-      <FilterForm key={hrefWith(slug, filters, 1)} action={`/w/${slug}/kontak`} className="flex flex-col gap-3 border-b p-3 sm:p-4">
+    <section aria-label="Daftar kontak" className="flex flex-col gap-3 px-4 pt-1 pb-8 sm:px-7">
+      <FilterForm key={hrefWith(slug, filters, 1)} action={`/w/${slug}/kontak`} className="flex flex-col gap-3">
         <div className="flex gap-2">
-          <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-input px-3 text-muted-foreground focus-within:border-ring">
-            <Search aria-hidden className="size-4 shrink-0" />
+          <label className="relative min-w-0 flex-1 sm:max-w-md">
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <span className="sr-only">Cari nama atau nomor</span>
-            <input
-              type="search"
-              name="q"
-              defaultValue={filters.q}
-              placeholder="Cari nama atau nomor"
-              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none"
-            />
+            <Input type="search" name="q" defaultValue={filters.q} placeholder="Cari nama atau nomor" className="pl-9" />
           </label>
-          <button type="submit" className="min-h-10 shrink-0 rounded-[10px] bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground">
-            Cari
-          </button>
+          <Button type="submit">Cari</Button>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <select name="sumber" aria-label="Filter sumber" defaultValue={filters.sumber} className={selectClass}>
+          <NativeSelect name="sumber" aria-label="Filter sumber" defaultValue={filters.sumber} className="min-w-0">
             <option value="">Semua sumber</option>
             <option value="ctwa">Dari iklan</option>
             <option value="organik">Organik</option>
-          </select>
-          <select name="stage" aria-label="Filter stage" defaultValue={filters.stage} className={selectClass}>
+          </NativeSelect>
+          <NativeSelect name="stage" aria-label="Filter stage" defaultValue={filters.stage} className="min-w-0">
             <option value="">Semua stage</option>
             {stageOptions.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.nama}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           {members.length > 0 && (
-            <select name="cs" aria-label="Filter CS" defaultValue={filters.cs} className={selectClass}>
+            <NativeSelect name="cs" aria-label="Filter CS" defaultValue={filters.cs} className="min-w-0">
               <option value="">Semua CS</option>
               <option value="tanpa">Belum di-assign</option>
               {members.map((m) => (
@@ -112,32 +106,33 @@ export function ContactsTable({
                   {m.nama}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           )}
           {ads.length > 0 && (
-            <select name="iklan" aria-label="Filter iklan" defaultValue={filters.iklan} className={cn(selectClass, "sm:max-w-64")}>
+            <NativeSelect name="iklan" aria-label="Filter iklan" defaultValue={filters.iklan} className="min-w-0 sm:max-w-64">
               <option value="">Semua iklan</option>
               {ads.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.nama}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           )}
           {filtered && (
             <Link
               href={`/w/${slug}/kontak`}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg px-3 text-[13px] font-semibold text-primary hover:bg-muted"
+              className={cn(buttonVariants({ variant: "ghost" }), "max-sm:col-span-2")}
             >
               Hapus filter
             </Link>
           )}
         </div>
-        <p className="text-[13px] text-muted-foreground" aria-live="polite">
+        <p className="px-4 text-[13px] text-muted-foreground sm:px-0" aria-live="polite">
           {total ? `${from.toLocaleString("id-ID")}–${to.toLocaleString("id-ID")} dari ${total.toLocaleString("id-ID")} kontak` : "0 kontak"}
         </p>
       </FilterForm>
 
+      <div className="overflow-hidden rounded-2xl bg-card">
       {!contacts.length ? (
         filtered ? (
           <EmptyState icon={SearchX} title="Tidak ada kontak yang cocok">
@@ -151,21 +146,27 @@ export function ContactsTable({
       ) : (
         <>
           {/* HP: daftar kartu */}
-          <ul className="divide-y sm:hidden">
+          <ul className="flex flex-col sm:hidden">
             {contacts.map((c) => (
-              <li key={c.id}>
-                <Link href={`/w/${slug}/kontak/${c.id}`} className="flex flex-col gap-1.5 px-4 py-3 hover:bg-accent/60">
+              <li key={c.id} className="group/kontak">
+                <Link
+                  href={`/w/${slug}/kontak/${c.id}`}
+                  className="flex min-h-11 pl-4 transition-ios hover:bg-muted active:bg-fill focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-3 pr-4 group-not-last/kontak:hairline-b">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-sm font-semibold">{c.nama ?? formatPhone(c.nomor_hp)}</span>
-                    <span className="text-xs whitespace-nowrap text-muted-foreground" suppressHydrationWarning>
+                    <span className="truncate text-[15px] font-semibold">{c.nama ?? formatPhone(c.nomor_hp)}</span>
+                    <span className="text-[13px] whitespace-nowrap text-muted-foreground" suppressHydrationWarning>
                       {c.pesan_terakhir_pada ? formatListTime(c.pesan_terakhir_pada) : "—"}
                     </span>
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {formatPhone(c.nomor_hp)} · {c.stage_id ? (stages[c.stage_id] ?? "—") : "Tanpa stage"} ·{" "}
+                  <span className="text-[13px] text-label-secondary">
+                    {c.stage_id ? (stages[c.stage_id] ?? "—") : "Tanpa stage"} ·{" "}
                     {c.assigned_to ? (people[c.assigned_to] ?? "—") : "Belum di-assign"}
                   </span>
+                  {c.nama && <span className="text-xs text-muted-foreground">{formatPhone(c.nomor_hp)}</span>}
                   <SourceBadge sumber={c.sumber} label={adLabel(c.ad_id, c.referral_headline, adNames)} />
+                  </span>
                 </Link>
               </li>
             ))}
@@ -176,17 +177,17 @@ export function ContactsTable({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-5">Kontak</TableHead>
+                  <TableHead>Kontak</TableHead>
                   <TableHead>Stage</TableHead>
                   <TableHead>CS</TableHead>
                   <TableHead>Sumber</TableHead>
-                  <TableHead className="pr-5">Pesan terakhir</TableHead>
+                  <TableHead className="text-right">Pesan terakhir</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {contacts.map((c) => (
                   <TableRow key={c.id}>
-                    <TableCell className="pl-5">
+                    <TableCell>
                       <Link href={`/w/${slug}/kontak/${c.id}`} className="flex flex-col">
                         <span className="font-semibold text-foreground hover:underline">{c.nama ?? formatPhone(c.nomor_hp)}</span>
                         <span className="text-xs text-muted-foreground">{formatPhone(c.nomor_hp)}</span>
@@ -199,7 +200,7 @@ export function ContactsTable({
                     <TableCell>
                       <SourceBadge sumber={c.sumber} label={adLabel(c.ad_id, c.referral_headline, adNames)} />
                     </TableCell>
-                    <TableCell className="pr-5 text-muted-foreground" suppressHydrationWarning>
+                    <TableCell className="text-right text-muted-foreground tabular-nums" suppressHydrationWarning>
                       {c.pesan_terakhir_pada ? formatListTime(c.pesan_terakhir_pada) : "—"}
                     </TableCell>
                   </TableRow>
@@ -209,9 +210,10 @@ export function ContactsTable({
           </div>
         </>
       )}
+      </div>
 
       {pages > 1 && (
-        <nav aria-label="Halaman" className="flex items-center justify-between gap-3 border-t px-4 py-3 text-[13px]">
+        <nav aria-label="Halaman" className="flex items-center justify-between gap-2 text-[13px]">
           <PageLink href={hrefWith(slug, filters, filters.hal - 1)} disabled={filters.hal <= 1}>
             <ChevronLeft aria-hidden className="size-4" />
             Sebelumnya
@@ -230,16 +232,16 @@ export function ContactsTable({
 }
 
 function PageLink({ href, disabled, children }: { href: string; disabled: boolean; children: React.ReactNode }) {
-  const className = "inline-flex min-h-9 items-center gap-1 rounded-lg border px-3 font-semibold";
+  const className = buttonVariants({ variant: "secondary" });
   if (disabled) {
     return (
-      <span aria-disabled className={cn(className, "text-muted-foreground opacity-50")}>
+      <span aria-disabled className={cn(className, "pointer-events-none opacity-50")}>
         {children}
       </span>
     );
   }
   return (
-    <Link href={href} className={cn(className, "text-secondary-foreground hover:bg-muted")}>
+    <Link href={href} className={className}>
       {children}
     </Link>
   );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Megaphone, MessagesSquare } from "lucide-react";
+import { ChevronLeft, MessagesSquare } from "lucide-react";
 import { AssignSelect, StageSelect } from "@/components/contacts/contact-controls";
 import { ContactNotes } from "@/components/contacts/contact-notes";
 import { CustomerBadge } from "@/components/deals/customer-badge";
@@ -10,7 +10,10 @@ import { DealButtons } from "@/components/deals/deal-dialog";
 import { DealHistory } from "@/components/deals/deal-history";
 import { CONTACT_COLUMNS } from "@/components/inbox/types";
 import { DEAL_COLUMNS, DEAL_REVISION_COLUMNS } from "@/lib/deals";
+import { SectionCard } from "@/components/section-card";
 import { SettingsSkeleton } from "@/components/states";
+import { buttonVariants } from "@/components/ui/button";
+import { GroupedList, GroupedSection, ListRow } from "@/components/ui/grouped-list";
 import { formatDateTime, formatPhone } from "@/lib/format";
 import { adLabel } from "@/lib/inbox-filters";
 import { requireWorkspace } from "@/lib/auth";
@@ -89,71 +92,80 @@ async function ContactDetail({ params }: { params: Promise<{ slug: string; conta
 
   const canAssign = access.canManage || access.peran === "supervisor";
   const name = contact.nama ?? formatPhone(contact.nomor_hp);
+  const currentStage = stages.find((s) => s.id === contact.stage_id);
 
   return (
     <div className="flex flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card px-3 py-3 sm:px-7 sm:py-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link
-            href={`/w/${slug}/kontak`}
-            aria-label="Kembali ke daftar kontak"
-            className="flex size-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
-          >
-            <ArrowLeft aria-hidden className="size-5" />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="truncate text-lg font-bold tracking-tight sm:text-[22px]">{name}</h1>
-            <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} className="mt-1" />
+      <header className="flex flex-col gap-1 px-4 pt-2 pb-4 sm:px-7">
+        <Link
+          href={`/w/${slug}/kontak`}
+          aria-label="Kembali ke daftar kontak"
+          className="-ml-2 inline-flex min-h-9 w-fit items-center rounded-[10px] pr-2 text-[15px] font-medium text-attention-text pointer-coarse:min-h-11"
+        >
+          <ChevronLeft aria-hidden className="size-5" />
+          Kontak
+        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <h1 className="type-large-title max-w-full break-words">{name}</h1>
             <p className="text-[13px] text-muted-foreground">
               {formatPhone(contact.nomor_hp)}
               {contact.wa_number_id_terakhir && numbers[contact.wa_number_id_terakhir]
                 ? ` · via ${numbers[contact.wa_number_id_terakhir]}`
                 : ""}
             </p>
+            <CustomerBadge jumlah={contact.jumlah_closing} total={contact.total_closing} className="bg-card" />
           </div>
+          <Link href={`/w/${slug}/inbox/${contact.id}`} className={buttonVariants({ variant: "secondary" })}>
+            <MessagesSquare aria-hidden className="size-4" />
+            Buka percakapan
+          </Link>
         </div>
-        <Link
-          href={`/w/${slug}/inbox/${contact.id}`}
-          className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border px-3.5 text-[13px] font-semibold text-secondary-foreground hover:bg-muted"
-        >
-          <MessagesSquare aria-hidden className="size-4" />
-          Buka percakapan
-        </Link>
       </header>
 
-      <div className="grid gap-4 p-3 sm:gap-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <div className="flex flex-col gap-5">
-          <section aria-labelledby="h-status" className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-            <h2 id="h-status" className="text-base font-bold">
-              Status
-            </h2>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">Stage</span>
-              <StageSelect slug={slug} contactId={contact.id} value={contact.stage_id} stages={stages} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">Di-assign ke</span>
-              <AssignSelect
-                slug={slug}
-                contactId={contact.id}
-                value={contact.assigned_to}
-                members={members}
-                canAssign={canAssign}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground" suppressHydrationWarning>
-              Kontak dibuat {formatDateTime(contact.dibuat_pada)}
-            </p>
-            {stages.find((s) => s.id === contact.stage_id)?.tipe === "normal" && (
+      <div className="grid items-start gap-6 px-4 pb-8 sm:px-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <GroupedSection
+            label="Status"
+            footer={<span suppressHydrationWarning>Kontak dibuat {formatDateTime(contact.dibuat_pada)}</span>}
+          >
+            <GroupedList>
+              <ListRow>
+                <span className="w-24 shrink-0">Stage</span>
+                <span className="flex min-w-0 flex-1 justify-end">
+                  <StageSelect
+                    slug={slug}
+                    contactId={contact.id}
+                    value={contact.stage_id}
+                    stages={stages}
+                    className={currentStage?.tipe === "normal" ? "w-full max-w-64" : undefined}
+                  />
+                </span>
+              </ListRow>
+              <ListRow>
+                <span className="w-24 shrink-0">Di-assign ke</span>
+                <span className="flex min-w-0 flex-1 justify-end">
+                  <AssignSelect
+                    slug={slug}
+                    contactId={contact.id}
+                    value={contact.assigned_to}
+                    members={members}
+                    canAssign={canAssign}
+                    className={canAssign ? "w-full max-w-64" : undefined}
+                  />
+                </span>
+              </ListRow>
+            </GroupedList>
+            {currentStage?.tipe === "normal" && (
               <DealButtons
                 slug={slug}
                 contactId={contact.id}
                 contactName={name}
                 repeat={contact.jumlah_closing > 0}
-                className="border-t pt-4"
+                className="pt-1.5"
               />
             )}
-          </section>
+          </GroupedSection>
 
           {!!deals?.length && (
             <DealHistory
@@ -165,41 +177,26 @@ async function ContactDetail({ params }: { params: Promise<{ slug: string; conta
             />
           )}
 
-          <section aria-labelledby="h-atribusi" className="flex gap-3 rounded-xl border bg-card p-5">
-            <span
-              className={
-                contact.sumber === "ctwa"
-                  ? "flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#eef4ff] text-[#1d4b8f]"
-                  : "flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-muted text-muted-foreground"
-              }
-            >
-              <Megaphone aria-hidden className="size-[18px]" />
-            </span>
-            <div className="flex min-w-0 flex-col gap-1">
-              <h2 id="h-atribusi" className="text-xs font-semibold text-muted-foreground">
-                Atribusi (first-touch)
-              </h2>
+          <SectionCard id="h-atribusi" title="Atribusi (first-touch)">
+            <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
               {contact.sumber === "ctwa" ? (
                 <>
-                  <span className="text-sm font-semibold">{adLabel(contact.ad_id, contact.referral_headline, adNames)}</span>
+                  <span className="text-[15px] font-semibold">{adLabel(contact.ad_id, contact.referral_headline, adNames)}</span>
                   <span className="text-xs break-all text-muted-foreground">
                     ID iklan {contact.ad_id}
                     {contact.ctwa_clid ? " · ctwa_clid tercatat" : ""}
                   </span>
                 </>
               ) : (
-                <span className="text-sm font-semibold">Organik / Tidak diketahui</span>
+                <span className="text-[15px] font-semibold">Organik / Tidak diketahui</span>
               )}
             </div>
-          </section>
+          </SectionCard>
 
-          <section aria-labelledby="h-riwayat" className="rounded-xl border bg-card p-5">
-            <h2 id="h-riwayat" className="text-base font-bold">
-              Riwayat stage
-            </h2>
-            <ol className="mt-3 flex flex-col gap-2.5">
+          <SectionCard id="h-riwayat" title="Riwayat stage">
+            <ol className="flex flex-col pl-4">
               {(history ?? []).map((h) => (
-                <li key={h.id} className="flex flex-col text-sm">
+                <li key={h.id} className="flex flex-col gap-0.5 py-2.5 pr-4 text-[15px] not-last:hairline-b">
                   <span>
                     {h.dari_stage ? `${stageNames[h.dari_stage] ?? "?"} → ` : "Masuk ke "}
                     <span className="font-semibold">{h.ke_stage ? (stageNames[h.ke_stage] ?? "?") : "—"}</span>
@@ -209,8 +206,9 @@ async function ContactDetail({ params }: { params: Promise<{ slug: string; conta
                   </span>
                 </li>
               ))}
+              {!history?.length && <li className="py-3 text-sm text-muted-foreground">Belum ada perpindahan stage.</li>}
             </ol>
-          </section>
+          </SectionCard>
         </div>
 
         <ContactNotes
