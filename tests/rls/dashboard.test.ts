@@ -154,6 +154,49 @@ describe.skipIf(!supabaseEnabled)("dashboard + sync Meta Ads", { timeout: 90_000
     expect(Number(total!.median_menit)).toBe(13);
   });
 
+  it("dashboard_response_v2 benar di batas tanggal dan mengikuti RLS", async () => {
+    // Sepuluh hari sebelum pesan uji lain, supaya tidak tercampur.
+    const DAY = 24 * 60 * 60 * 1000;
+    const start = Date.parse(`${responseDay}T00:00:00+07:00`) - 10 * DAY;
+    const hari = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+    const [d1, d2] = [hari(start), hari(start + DAY)];
+    const id = await contact("6281200000431", null, null);
+    const menit = (jam: number, m: number) => jam * 60 + m;
+    const { error: insertError } = await ctx.admin.from("messages").insert(
+      [
+        { arah: "masuk", t: menit(23, 30) }, // hari 1: pesan pembuka
+        { arah: "masuk", t: menit(24, 10) }, // hari 2: lanjutan, bukan pembuka baru
+        { arah: "keluar", t: menit(24, 20) }, // balasan hari 2 untuk pembuka hari 1 (50 menit)
+        { arah: "masuk", t: menit(33, 0) },
+        { arah: "keluar", t: menit(33, 10) }, // 10 menit
+        { arah: "masuk", t: menit(44, 0) }, // belum dibalas
+      ].map((m, i) => ({
+        workspace_id: ws,
+        contact_id: id,
+        wa_message_id: `wamid.dash2.${ctx.run}.${i}`,
+        arah: m.arah,
+        tipe: "text",
+        isi: "x",
+        dikirim_pada: new Date(start + m.t * 60_000).toISOString(),
+      })),
+    );
+    expect(insertError).toBeNull();
+
+    const total = async (user: TestUser, dari: string, sampai: string) => {
+      const { data, error } = await user.client.rpc("dashboard_response_v2", { ws, dari, sampai });
+      expect(error).toBeNull();
+      const row = (
+        data as { is_total: boolean; total: number; dibalas: number; median_menit: number | null; cepat: number }[]
+      ).find((r) => r.is_total)!;
+      return [row.total, row.dibalas, row.median_menit === null ? null : Number(row.median_menit), row.cepat];
+    };
+    expect(await total(owner, d1, d1)).toEqual([1, 1, 50, 0]);
+    expect(await total(owner, d2, d2)).toEqual([2, 1, 10, 1]);
+    expect(await total(owner, d1, d2)).toEqual([3, 2, 30, 1]);
+    // Kontak ini tidak di-assign ke CS, jadi tidak ikut terhitung untuknya.
+    expect(await total(cs, d1, d2)).toEqual([0, 0, null, 0]);
+  });
+
   it("CS tidak bisa membaca data iklan", async () => {
     const { data } = await cs.client.from("ad_insights_daily").select("spend").eq("workspace_id", ws);
     expect(data).toEqual([]);
